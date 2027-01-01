@@ -1,0 +1,50 @@
+# Pocket Lawyer
+
+[Русский](README.ru.md) · [Developer guide](docs/API.md) · [Safety](SECURITY.md) · [Benchmark results](docs/BENCH_RESULTS.md)
+
+Local tools for checking a Russian equipment supply agreement from the supplier's side. Find a clause, inspect the exact extracted wording and choose changes to include in a negotiation draft. No paid API, database or model is required.
+
+**0.1.0-rc.1 · Experimental.** Negotiation flags do not establish invalidity. The eight legal excerpts are historical. Their applicability today is unknown. Check the complete text and consult qualified counsel before acting.
+
+![Supplier review on a synthetic contract](docs/screenshots/review.png)
+
+## Run on macOS or Windows
+
+Install Node.js 24.15+ (tested on 24.21.0) and Git. Run these commands in Terminal or PowerShell.
+
+```sh
+git clone https://github.com/electrokingdomru-sketch/pocket-lawyer.git
+cd pocket-lawyer
+npm ci --ignore-scripts
+npm run build
+npm start
+```
+
+Open [127.0.0.1:4173](http://127.0.0.1:4173). Stop with Ctrl+C. The first install needs npm access. Subsequent starts use local assets. No login. Use a trusted single-user computer. See [installation](docs/INSTALL.md) for Docker, browser and Windows notes.
+
+## Try the included synthetic case
+
+1. Inspect clause 2.2 in the first card. Click the quote to see it in the source. The sample deferral is 90 days.
+2. Select the 30-day proposal and create a draft. Edit before exporting to DOCX or printing to PDF. In Settings, set a 100-day threshold to see this finding disappear.
+3. Upload a second version and select Compare. Open Legal search and ask about Article 516. Inspect the edition and verification date.
+4. Remove documents or clear the query history. Reload to reset the whole workspace.
+
+[Mobile screenshot](docs/screenshots/mobile.png) · [Example](examples/supply.txt)
+
+## Coverage
+
+- 16 configurable Russian-language checks, a limited payment-term conflict signal, clause notes, session batches, line comparison and a negotiation protocol.
+- Text PDFs, basic DOCX and UTF-8 TXT. No OCR, revision acceptance or reliable multi-column extraction. Files up to 5 MB, 80 pages and 250,000 extracted characters. Use trusted files only.
+- Search-style Q&A over eight dated excerpts, guided Russian claims and letters, pattern redaction, contractual penalty arithmetic. English navigation is available. Legal content and generated terms remain Russian.
+- Local TypeScript libraries, REST and CLI. No automatic legal updates or cloud inference. [Planned work](ROADMAP.md).
+
+## Development
+
+```sh
+npm test
+npm run bench
+npm run e2e
+npm audit
+```
+
+E2E uses an installed Chrome locally. The audit sends dependency metadata to npm. [Contributing](CONTRIBUTING.md) · [Architecture](ARCHITECTURE.md) · [Source policy](docs/SOURCES.md) · [Privacy](PRIVACY.md) · [Apache-2.0](LICENSE) · [Notices](THIRD_PARTY_NOTICES.md).

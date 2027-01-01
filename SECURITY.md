@@ -1,0 +1,16 @@
+# Security and threat model
+
+This candidate is for a trusted single-user machine and trusted, synthetic inputs. Never publish the HTTP listener, use a tunnel or expose the Docker container to an untrusted network. There is no authentication, tenant boundary or assurance against a malicious local process.
+
+Asset or threat | Current control | Residual risk
+---|---|---
+Document contents and personal information | Memory-only session, no request logs, no analytics or external model calls, no storage in service worker | Browser extensions, crash reports, swap, print spool, clipboard and exported files are outside our control
+Hostile files | File type parsing, 5 MB input, ZIP entry count, bounded main part inflation, XML entity rejection, no external relationships followed, worker deadline 12 s, two concurrent workers | Worker threads share native memory. No antivirus, CDR or OS isolation. Never open unknown attachments. CLI is for trusted files and runs in process
+Cross-site requests | Loopback, Host and Origin checks, Fetch Metadata, required POST header, no CORS, CSP, same-origin resource policy | Local tools can call the API. Global limit of 100 API requests per minute is best effort
+Injection | React text escaping, XML encoding, no dynamic HTML, no SQL engine, commands or model instructions from documents | Pasted text can still mislead a human. Verify quotes in context and review exports
+Source tampering | Reviewed host list, checksums and dates, source-controlled imports | Hashes do not authenticate legal text. Review changes and independently verify editions
+Supply chain | Lockfile, disabled lifecycle scripts, audit and read-only CI permissions | Registry advisories do not prove absence of flaws
+
+Reference checklist: [OWASP File Upload Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html). Before any broader deployment require isolation, authentication, resource quotas, independent review and a deletion policy. Do not store keys in the project. No paid provider is configured.
+
+For a vulnerability, use GitHub's private vulnerability reporting if available. Otherwise open a minimal issue asking for a private channel without exploit details, files, personal data or secrets. Include affected version, impact and a safe synthetic example privately. The current release candidate is the maintenance target.
