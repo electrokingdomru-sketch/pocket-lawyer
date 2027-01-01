@@ -1,0 +1,4 @@
+const base=self.registration.scope,prefix='pocket-public:'+base+':',key=prefix+'ed38e4460b088a9e021b',files=["index.html","app.js","app.css","public-worker.js","manifest.webmanifest","icon.svg","icon192.png","icon512.png"].map(x=>new URL(x,base).href);
+self.addEventListener('install',e=>e.waitUntil(caches.open(key).then(c=>c.addAll(files)).then(()=>self.skipWaiting())));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(prefix)&&k!==key).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;let u=new URL(e.request.url);if(e.request.mode==='navigate' && u.origin===new URL(base).origin&&(u.pathname===new URL(base).pathname||u.pathname===new URL(files[0]).pathname))u=new URL(files[0]);if(files.includes(u.href))e.respondWith(caches.open(key).then(async c=>(await c.match(u.href))||fetch(u.href)));});
