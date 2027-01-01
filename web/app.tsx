@@ -57,6 +57,7 @@ import { penalty } from "../packages/legal-calculators/index.ts";
 import type { Citation } from "../packages/citation-validator/index.ts";
 import { diffLines } from "diff";
 import "./app.css";
+import {publicMode,localRequest} from "./public-client.ts";
 let en = false;
 const t = (ru: string, eng: string) => (en ? eng : ru);
 const sample = {
@@ -166,6 +167,7 @@ function Draft({ initial }: { initial: string }) {
   );
 }
 async function post(path: string, body: File | object) {
+  if(publicMode) return localRequest(path,body);
   const file = body instanceof File;
   const res = await fetch("/api/" + path, {
     method: "POST",
@@ -234,8 +236,8 @@ function Research({
         </h2>
         <p>
           {t(
-            "Локальная база по поставке и правам потребителей. Каждый вопрос рассматривается отдельно.",
-            "Local supply and consumer law snapshots. Each query is independent.",
+            "Архив выдержек по поставке и правам потребителей, не актуальная правовая база и не заключение юриста. Каждый вопрос рассматривается отдельно.",
+            "Historical supply and consumer law excerpts, not current legal advice. Each query is independent.",
           )}
         </p>
         <form
@@ -562,12 +564,12 @@ function App() {
     [difference, compare] = state(""),
     [notes, note] = state<Record<string, string>>({});
   const file = useRef<HTMLInputElement>(null);
+  const [paste,setPaste]=state("");
   useEffect(() => {
-    fetch("/api/sources")
-      .then((r) => r.json())
+    (publicMode ? localRequest("sources",{}) : fetch("/api/sources").then((r) => r.json()))
       .then(load)
       .catch(() => load([]));
-    navigator.serviceWorker?.register("/sw.js").catch(() => {});
+    navigator.serviceWorker?.register(publicMode ? "./sw.js" : "/sw.js").catch(() => {});
   }, []);
   useEffect(() => {
     document.documentElement.lang = en ? "en" : "ru";
@@ -617,7 +619,7 @@ function App() {
     jump(0);
     reset();
   }
-  async function upload(files: FileList | null) {
+  async function upload(files: FileList | File[] | null) {
     if (!files?.length) return;
     wait(true);
     tell("");
@@ -638,8 +640,8 @@ function App() {
     } catch {
       tell(
         t(
-          "Загрузка отменена. Проверьте текстовый слой PDF, структуру DOCX без правок или кодировку TXT (UTF-8). До 5 МБ и 80 страниц, всего 10 файлов.",
-          "Batch cancelled. Check text PDF, DOCX without revisions or UTF-8 TXT. Up to 5 MB, 80 pages and 10 files total.",
+          publicMode ? "Публичная версия принимает TXT UTF-8 до 1 МБ или DOCX без правок до 5 МБ: до 250 000 знаков и 80 страниц, до 10 файлов. Для PDF скопируйте текст в TXT." : "Загрузка отменена. Проверьте текстовый слой PDF, структуру DOCX без правок или кодировку TXT (UTF-8). До 5 МБ и 80 страниц, всего 10 файлов.",
+          publicMode ? "Use UTF-8 TXT ≤ 1 MB or DOCX without revisions ≤ 5 MB, up to 250,000 characters, 80 pages and 10 files. Export PDF as TXT first." : "Batch cancelled. Check text PDF, DOCX without revisions or UTF-8 TXT. Up to 5 MB, 80 pages and 10 files total.",
         ),
       );
     } finally {
@@ -831,7 +833,7 @@ function App() {
         hidden
         multiple
         ref={file}
-        accept=".pdf,.docx,.txt"
+        accept={publicMode ? ".txt,.docx" : ".pdf,.docx,.txt"}
         onChange={(e) => upload(e.target.files)}
       />
       {menu && (
@@ -843,7 +845,7 @@ function App() {
       )}
       <aside>
         <div className="brand">
-          <img src="/icon.svg" alt="" />
+          <img src={publicMode ? "./icon.svg" : "/icon.svg"} alt="" />
           Pocket Lawyer
         </div>
         <nav>
@@ -947,6 +949,8 @@ function App() {
             </div>
             {[0, 1, 4].includes(tab) && uploadButton}
           </div>
+          {publicMode && <details className="public-info"><summary>{t("Публичная бета · Документы остаются на устройстве", "Public beta · Documents stay on your device")}</summary><p>{t("Анализ по правилам, не консультация юриста. База выдержек историческая. Тексты и вопросы не передаются серверу или Telegram. Хостинг видит загрузку страницы и IP. Перезагрузка удалит дело из вкладки, но не удалит скачанные файлы.", "Rule-based review, not legal advice. Sources are historical. Documents and queries are not sent to the server or Telegram. Hosting sees page loads and IP. Reload clears this tab, not downloaded files.")}</p><p>{t("iPhone: откройте в Safari → Поделиться → На экран «Домой». Android: в меню Chrome выберите установку, если она доступна. В Telegram экспорт и печать могут отличаться: для сохранения откройте сайт в Safari или Chrome.", "iPhone: open in Safari → Share → Add to Home Screen. Android: use Chrome’s Install option if available. If export or printing is unavailable in Telegram, open the site in Safari or Chrome.")}</p></details>}
+          {publicMode && [0,1].includes(tab) && <details className="public-info"><summary>{t("Вставить текст договора", "Paste contract text")}</summary><textarea value={paste} maxLength={250000} onChange={e=>setPaste(e.target.value)} aria-label={t("Текст договора", "Contract text")}/><button disabled={busy||!paste.trim()} onClick={()=>{const val=paste;setPaste("");void upload([new File([val], t("Вставленный договор.txt","Pasted contract.txt"),{type:"text/plain"})])}}>{t("Разобрать текст", "Review text")}</button><p>{t("Также можно открыть TXT или DOCX без правок. Из PDF скопируйте текст; сканы требуют отдельного распознавания.", "Also accepts TXT or DOCX without revisions. For PDF paste the text; scans require separate OCR.")}</p></details>}
           {msg && <p role="alert">{msg}</p>}
           {en && (
             <p>
@@ -1242,7 +1246,7 @@ function App() {
                 />
               )}
               <p>
-                PDF, DOCX, TXT · 5 MB ·{" "}
+                {publicMode ? "TXT ≤ 1 MB · DOCX ≤ 5 MB · " : "PDF, DOCX, TXT · 5 MB · "}
                 {t(
                   "До 80 страниц. Нужен текстовый слой. Загружайте только доверенные файлы.",
                   "Up to 80 pages. Text layer required. Trusted files only.",

@@ -22,3 +22,5 @@ PDF.js extracts text. The canvas binding supports PDF.js and the build of the ap
 Build and test tools include TypeScript and Playwright (Apache-2.0), esbuild, Prettier and type packages (MIT). See the lockfile and notices in the installed distributions. They are not shipped here as executables. Native binaries may bundle additional software, see the platform package SBOM.
 
 No code, model, annotations or training set imported from the legal platforms audited in [the research notes](docs/OPEN_SOURCE_AUDIT.md). Legal excerpts carry separate source metadata. No commercial editorial material is included. See [MIT](https://opensource.org/license/mit), [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) and [AGPL section 13](https://www.gnu.org/licenses/agpl-3.0.html#section13).
+
+Public static build: @noble/hashes 2.0.1, [MIT](docs/licenses/noble-hashes.txt), used to verify unchanged legal-source checksums inside the browser worker.

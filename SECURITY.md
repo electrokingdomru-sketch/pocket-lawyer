@@ -14,3 +14,7 @@ Supply chain | Lockfile, disabled lifecycle scripts, audit and read-only CI perm
 Reference checklist: [OWASP File Upload Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html). Before any broader deployment require isolation, authentication, resource quotas, independent review and a deletion policy. Do not store keys in the project. No paid provider is configured.
 
 For a vulnerability, use GitHub's private vulnerability reporting if available. Otherwise open a minimal issue asking for a private channel without exploit details, files, personal data or secrets. Include affected version, impact and a safe synthetic example privately. The current release candidate is the maintenance target.
+
+## Static public beta boundary
+
+The separate `npm run build:public` target is designed for static HTTPS hosting only. It never uses the Node listener or public upload endpoints; parsing and historical lookup run in a bounded same-origin browser worker, and the app-shell cache is limited to static assets. This is an experimental release, not a guarantee of immunity from malicious files or browser/host extensions. Use trusted inputs, check extraction and citations, and do not send confidential documents through Telegram bot messages. Native Telegram WebView file export and installed-device offline behavior require device testing. Do not change the local listener's security boundary to deploy this version.

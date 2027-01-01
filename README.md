@@ -48,3 +48,7 @@ npm audit
 ```
 
 E2E uses an installed Chrome locally. The audit sends dependency metadata to npm. [Contributing](CONTRIBUTING.md) · [Architecture](ARCHITECTURE.md) · [Source policy](docs/SOURCES.md) · [Privacy](PRIVACY.md) · [Apache-2.0](LICENSE) · [Notices](THIRD_PARTY_NOTICES.md).
+
+## Public browser-only beta (PWA and Telegram Mini App)
+
+Run `npm ci --ignore-scripts`, `npm run build:public`, and `npm run test:public`. Serve only `dist-public/` over HTTPS; **do not expose the loopback Node server**. TXT (UTF-8), basic revision-free DOCX main text, and pasted text are analyzed locally. PDF input and OCR are not supported in this public build; paste extracted text instead. PDF export uses browser printing. The legal corpus remains historical, not an up-to-date legal opinion. Documents and questions stay in tab memory; the hosting provider still sees ordinary loading metadata. The PWA is installable on compatible browsers, and the same HTTPS URL can be configured as a Telegram Mini App with BotFather. No native-store release, Telegram bot credentials, or account creation are included.
