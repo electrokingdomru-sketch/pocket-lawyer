@@ -52,12 +52,13 @@ import {
   type Finding,
   type Page,
 } from "../packages/contract-analyzer/index.ts";
-import { docx, claim } from "../packages/document-builder/index.ts";
+import { docx } from "../packages/document-builder/index.ts";
 import { redact } from "../packages/privacy-engine/index.ts";
 import { penalty } from "../packages/legal-calculators/index.ts";
 import type { Citation } from "../packages/citation-validator/index.ts";
 import { diffLines } from "diff";
 import "./app.css";
+import {GuidedBuilder} from "./guided-builder.tsx";
 import {publicMode,localRequest} from "./public-client.ts";
 import {ImportError, detectFormat, type ImportErrorCode, type ImportProgress} from "./public-errors.ts";
 let en = false;
@@ -335,123 +336,7 @@ function Research({
     </>
   );
 }
-function Builder() {
-  const [kind, change] = state("Претензия"),
-    [complex, toggle] = state(false),
-    [out, set] = state(""),
-    [err, fail] = state(false);
-  const field = (key: string, ru: string, eng: string, type = "text") => (
-    <label>
-      {t(ru, eng)}
-      {type === "area" ? (
-        <textarea name={key} required maxLength={5000} />
-      ) : (
-        <input
-          name={key}
-          type={type}
-          maxLength={250}
-          required={key !== "attach"}
-        />
-      )}
-    </label>
-  );
-  return (
-    <>
-      <form
-        className="panel"
-        onInput={() => set("")}
-        onSubmit={(e) => {
-          e.preventDefault();
-          try {
-            const fields = Object.fromEntries(
-              new FormData(e.currentTarget),
-            ) as Record<string, string>;
-            const result = claim({ ...fields, kind });
-            set(result);
-            fail(false);
-          } catch {
-            fail(true);
-          }
-        }}
-      >
-        <h2>{t("Подготовить черновик", "Prepare a Russian draft")}</h2>
-        <label>
-          {t("Вид документа", "Document type")}
-          <select
-            value={kind}
-            onChange={(e) => {
-              change(e.target.value);
-              set("");
-            }}
-          >
-            {["Претензия", "Жалоба", "Заявление", "Обращение"].map((k, i) => (
-              <option key={k} value={k}>
-                {t(
-                  k,
-                  ["Consumer claim", "Complaint", "Application", "Request"][i],
-                )}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="pair">
-          {field("to", "Получатель", "Recipient")}
-          {field("from", "Отправитель и контакт", "Sender and contact")}
-          {field("date", "Дата события", "Event date", "date")}
-          {field(
-            "subject",
-            kind === "Претензия"
-              ? "Товар и сведения о покупке"
-              : "Предмет обращения",
-            "Subject or purchase details",
-          )}
-        </div>
-        {kind === "Претензия" && (
-          <>
-            {field("price", "Цена, ₽", "Price, RUB")}
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={complex}
-                onChange={(e) => toggle(e.target.checked)}
-              />
-              {t("Технически сложный товар", "Technically complex product")}
-            </label>
-            {complex &&
-              field(
-                "complex",
-                "Укажите дату передачи и основания требования",
-                "Delivery date and grounds",
-              )}
-          </>
-        )}
-        {field(
-          "facts",
-          "Обстоятельства и доказательства",
-          "Facts and evidence",
-          "area",
-        )}
-        {field("request", "Ваше требование", "Requested remedy")}
-        {field(
-          "attach",
-          "Приложения (необязательно)",
-          "Attachments (optional)",
-        )}
-        <p>{warning()}</p>
-        {err && (
-          <p role="alert">
-            {t("Проверьте поля и цену", "Check fields and price")}
-          </p>
-        )}
-        <button className="primary">
-          <FileCheck2 />
-          {t("Составить документ", "Create draft")}
-        </button>
-      </form>
-      {out && <Draft initial={out} key={out} />}
-    </>
-  );
-}
+function Builder(){return <GuidedBuilder t={t} Export={Export}/>;}
 function CalculatorTool() {
   const [out, set] = state("");
   return (
