@@ -58,6 +58,8 @@ import { penalty } from "../packages/legal-calculators/index.ts";
 import type { Citation } from "../packages/citation-validator/index.ts";
 import { diffLines } from "diff";
 import "./app.css";
+import {CaseCabinet} from "../packages/case-cabinet/index.ts";
+import {CabinetUI} from "./cabinet-ui.tsx";
 import {ExplicitCalculator} from "./explicit-calculator.tsx";
 import {GuidedBuilder} from "./guided-builder.tsx";
 import {publicMode,localRequest} from "./public-client.ts";
@@ -432,6 +434,7 @@ function Privacy({ value }: { value: string }) {
 type DocumentItem = { id: number; name: string; pages: Page[]; missingPages?:number[];ocrPages?:number[];ocrIssue?:string };
 function App() {
   const [lang, language] = state(false);
+  const [cabinet,setCabinet]=state(()=>new CaseCabinet());
   en = lang;
   const [dark, theme] = state(false),
     [menu, drawer] = state(false),
@@ -480,6 +483,7 @@ function App() {
     t("Сравнение", "Compare"),
     t("Обезличивание", "Redaction"),
     t("Калькулятор", "Calculator"),
+    t("Кабинет дел", "Case cabinet"),
   ];
   const icons = [
     FileSearch,
@@ -489,6 +493,7 @@ function App() {
     GitCompareArrows,
     EyeOff,
     Calculator,
+    ClipboardList,
   ];
   const reset = () => {
     level(0);
@@ -877,6 +882,7 @@ function App() {
                     ),
                     t("Локальная обработка", "Local processing"),
                     t("Расчёт по условиям договора", "Based on contract terms"),
+                    t("Локальный временный кабинет", "Temporary local cabinet"),
                   ][tab]
                 }
               </p>
@@ -1282,6 +1288,7 @@ function App() {
           )}
           {tab === 5 && d && <Privacy value={textOf(d)} />}
           {tab === 6 && <><ExplicitCalculator t={t}/><CalculatorTool /></>}
+          {tab === 7 && <CabinetUI t={t} cabinet={cabinet} replace={setCabinet} download={save}/> }
           <footer>
             {t(
               "Справочный инструмент. Не заменяет консультацию юриста.",
