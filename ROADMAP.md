@@ -30,3 +30,6 @@ P2 explicit scenario calculator core/CLI added; browser calculator UI remains th
 P2 exact calculator GUI candidate implemented with same core as CLI, RU/EN, explicit parameters/results and input refusal. Existing penalty UI retained. Native browser/mobile layout and interaction must still be verified; legal calendar/rate data is not inferred or bundled.
 
 Case cabinet core candidate integrated; future opt-in UI must present clear local-session and encrypted backup boundaries, explicit confirmation before replacement, no auto storage, no inferred legal due dates, and browser/native WebCrypto tests. No real client documents or sensitive use before independent review of client UI and privacy. No account/server sync yet.
+
+
+P2 cabinet GUI candidate implemented with reviewed core, explicit confirmations, no persistence, secure-context checks and user-visible limits. Synthetic CI browser scenario prepared; actual browser/Telegram tests and independent application security review remain release gates.
