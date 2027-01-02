@@ -566,6 +566,7 @@ function App() {
     [difference, compare] = state(""),
     [notes, note] = state<Record<string, string>>({});
   const file = useRef<HTMLInputElement>(null);
+  const photos=useRef<HTMLInputElement>(null),camera=useRef<HTMLInputElement>(null);
   const [paste,setPaste]=state("");
   useEffect(() => {
     (publicMode ? localRequest("sources",{}) : fetch("/api/sources").then((r) => r.json()))
@@ -579,7 +580,7 @@ function App() {
   }, [lang, dark]);
   const d = docs.find((f) => f.id === id) ?? docs[0];
   const results = React.useMemo(
-    () => docs.map((f) => analyze(f.pages, profile)),
+    () => docs.map((f) => analyze(f.pages, profile).map(r=>f.ocrPages?.length?{...r,manualOnly:true}:r)),
     [docs, profile],
   );
   const items = results[docs.indexOf(d)] ?? [];
@@ -627,7 +628,12 @@ function App() {
   function importError(code:ImportErrorCode,format:string){
     const labels:Record<ImportErrorCode,[string,string]>={
       COUNT:["В деле уже достигнут лимит в 10 файлов.","The case has reached its 10-file limit."],
-      FORMAT:["Формат не распознан. Выберите PDF, DOCX или TXT.","Unsupported format. Choose PDF, DOCX or TXT."],
+      FORMAT:["Формат не распознан. Выберите PDF, DOCX, TXT, PNG или JPEG. HEIC не поддерживается.","Unsupported format. Choose PDF, DOCX, TXT, PNG or JPEG. HEIC is unsupported."],
+      IMAGE_INVALID:["Изображение повреждено или не является поддерживаемым PNG/JPEG.","Invalid or unsupported PNG/JPEG image."],
+      IMAGE_PIXELS:["Фото превышает 16 Мп или 6500 px по стороне. Уменьшите разрешение.","Photo exceeds 16 MP or 6500 px per side. Resize it."],
+      IMAGE_COUNT:["Выберите от 1 до 10 фото в нужном порядке.","Choose 1–10 photos in the desired order."],
+      IMAGE_SIZE:["Фото до 5 МБ каждое и 20 МБ суммарно.","Photos: up to 5 MB each and 20 MB total."],
+      IMAGE_NO_TEXT:["На фото не распознан текст. Сделайте более чёткий снимок.","No text recognized. Try a clearer photo."],
       OLD_DOC:["Старый DOC не поддерживается. Сохраните как DOCX.","Old DOC is unsupported. Convert to DOCX."],
       EMPTY:["Файл пуст.","File is empty."],SIZE:[`Размер больше лимита (${format==="TXT"?"1":"5"} МБ).`,`File exceeds the ${format==="TXT"?"1":"5"} MB limit.`],
       PDF_SIGNATURE:["Файл не содержит заголовок PDF. Проверьте формат.","PDF header was not found."],
@@ -646,27 +652,32 @@ function App() {
       OCR_ENGINE:["Модуль распознавания OCR не запустился или не прочитал страницу. Попробуйте Safari.","OCR could not start or read a page. Try Safari."],OCR_TIMEOUT:["OCR не завершилось за допустимое время.","OCR timed out."],OCR_UNAVAILABLE:["Браузер не поддерживает локальное распознавание сканов. Попробуйте актуальный Safari.","This browser does not support local OCR. Try an up-to-date Safari."],OCR_LIMIT:["Превышен лимит OCR: до 16 страниц сканов на документ.","OCR limit exceeded: 16 scanned pages per file."],CANCELLED:["Импорт отменён.","Import cancelled."]
     };return t(...labels[code])
   }
-  async function upload(files: FileList | File[] | null) {
+  async function upload(files: FileList | File[] | null, photoGroup=false) {
     if (!files?.length) return;
     wait(true);
     tell("");
     let fileInfo="",activeFormat="";
     const controller=new AbortController();importCancel.current=controller;
     try {
-      if (files.length + docs.length > 10) throw new ImportError("COUNT");
+      if ((photoGroup?1:files.length) + docs.length > 10) throw new ImportError("COUNT");
       const batch = [];
-      for (const f of Array.from(files)) {
+      const inputs=Array.from(files);
+      const groups=photoGroup?[inputs]:inputs.map(f=>[f]);
+      for (const group of groups) {
+        const f=group[0];
         fileInfo=f.name+" · "+(f.size/1e6).toFixed(2)+" MB";
         activeFormat=f.name.split(".").pop()!.toUpperCase();
         setUploadProgress(fileInfo+" — "+t("Проверяем формат","Checking format"));
         const ext = publicMode?await detectFormat(f):f.name.split(".").pop()!.toLowerCase();
+        if(photoGroup&&(!publicMode||ext!=="image"))throw new ImportError("IMAGE_INVALID");
+        if(photoGroup)fileInfo=t("Фото: ","Photos: ")+group.length+" · "+(group.reduce((n,f)=>n+f.size,0)/1e6).toFixed(2)+" MB";
         activeFormat=ext.toUpperCase();
-        if (!["docx", "pdf", "txt"].includes(ext))throw new ImportError("FORMAT");
+        if (!["docx", "pdf", "txt", ...(publicMode?["image"]:[])].includes(ext))throw new ImportError("FORMAT");
         if(f.size>(publicMode&&ext==="txt"?1000000:5000000))throw new ImportError("SIZE");
-        const { pages,missingPages,ocrPages,ocrIssue } = await post("file/" + ext, f,p=>setUploadProgress(fileInfo+" — "+(p.stage==="ocr-loading"?t("Загружаем локальные модели OCR (требуется интернет)","Loading local OCR models (internet required)")+(p.percent!==undefined?" "+p.percent+"%":""):p.stage==="ocr"?t("OCR, страница ","OCR, page ")+p.page+" / "+p.total+" · "+(p.percent??0)+"%":p.stage==="page"?t("Страница ","Page ")+p.page+" / "+p.total:t("Читаем локально","Reading locally"))),controller.signal);
+        const { pages,missingPages,ocrPages,ocrIssue } = await post(ext==="image"?"file/images":"file/"+ext,ext==="image"?group:f,p=>setUploadProgress(fileInfo+" — "+(p.stage==="ocr-loading"?t("Загружаем локальные модели OCR (требуется интернет)","Loading local OCR models (internet required)")+(p.percent!==undefined?" "+p.percent+"%":""):p.stage==="ocr"?t("OCR, страница ","OCR, page ")+p.page+" / "+p.total+" · "+(p.percent??0)+"%":p.stage==="page"?t("Страница ","Page ")+p.page+" / "+p.total:t("Читаем локально","Reading locally"))),controller.signal);
         setUploadProgress(fileInfo+" — "+t("Анализируем текст","Analyzing text"));
         try{analyze(pages, profile)}catch{throw new ImportError("ANALYSIS")}
-        batch.push({ pages,missingPages,ocrPages,ocrIssue, name: f.name+(ocrPages?.length?" · OCR — "+t("возможны ошибки, сверьте с оригиналом, страницы ","errors possible, verify against original, pages ")+ocrPages.join(", "):"")+(missingPages?.length?" · "+t("НЕПОЛНЫЙ АНАЛИЗ","PARTIAL REVIEW")+" ("+missingPages.join(", ")+")":""), id: Date.now() + batch.length });
+        batch.push({ pages,missingPages,ocrPages,ocrIssue, name: (photoGroup?t("Фото договора","Contract photos")+" ("+group.length+")":f.name)+(ocrPages?.length?" · OCR — "+t("возможны ошибки, сверьте с оригиналом, страницы ","errors possible, verify against original, pages ")+ocrPages.join(", "):"")+(missingPages?.length?" · "+t("НЕПОЛНЫЙ АНАЛИЗ","PARTIAL REVIEW")+" ("+missingPages.join(", ")+")":""), id: Date.now() + batch.length });
       }
       store([...docs, ...batch]);
       choose(batch[0]);
@@ -681,7 +692,7 @@ function App() {
       );
     } finally {
       wait(false);setUploadProgress("");importCancel.current=null;
-      if (file.current) file.current.value = "";
+      for(const input of [file,photos,camera])if(input.current)input.current.value="";
     }
   }
   const uploadButton = (
@@ -693,7 +704,7 @@ function App() {
       <Upload />
       {busy
         ? t("Чтение…", "Reading…")
-        : t(publicMode?"Выбрать PDF, DOCX или TXT":"Загрузить договор",publicMode?"Choose PDF, DOCX or TXT":"Upload contract")}
+        : t(publicMode?"Выбрать PDF, DOCX, TXT":"Загрузить договор",publicMode?"Choose PDF, DOCX, TXT":"Upload contract")}
     </button>
   );
   const review = (f: Finding, i: number) => {
@@ -739,7 +750,7 @@ function App() {
                 );
               }}
             >
-              {f.quote}
+              {d.ocrPages?.length&&<strong>{t("OCR · не сверено с оригиналом","OCR · not verified against original")} </strong>}{f.quote}
               <ArrowUpRight />
             </button>
             <p>{f.why}</p>
@@ -748,7 +759,7 @@ function App() {
                 <Highlighter />
                 {f.manualOnly ? t("Что проверить", "Manual review") : t("Предлагаемая редакция", "Proposed wording")}
               </strong>
-              {f.draft}
+              {d.ocrPages?.length?t("Сначала сверьте распознанный текст и цифры с оригиналом. Автоматический протокол недоступен для OCR.","Verify recognized text and figures against the original first. Automatic draft is disabled for OCR."):f.draft}
             </div>
             <div className="actions">
               {!f.manualOnly && <button
@@ -871,6 +882,7 @@ function App() {
         accept={publicMode ? undefined : ".pdf,.docx,.txt"}
         onChange={(e) => upload(e.target.files)}
       />
+      {publicMode&&<><input type="file" hidden multiple ref={photos} onChange={e=>void upload(e.target.files,true)}/><input type="file" hidden accept="image/jpeg,image/png" capture="environment" ref={camera} onChange={e=>void upload(e.target.files,true)}/></>}
       {menu && (
         <button
           aria-label="Close"
@@ -987,11 +999,12 @@ function App() {
           </div>
           {publicMode && <details className="public-info"><summary>{t("Публичная бета · Документы остаются на устройстве", "Public beta · Documents stay on your device")}</summary><p>{t("Анализ по правилам, не консультация юриста. База выдержек историческая. Тексты и вопросы не передаются серверу или Telegram. Хостинг видит загрузку страницы и IP. Перезагрузка удалит дело из вкладки, но не удалит скачанные файлы.", "Rule-based review, not legal advice. Sources are historical. Documents and queries are not sent to the server or Telegram. Hosting sees page loads and IP. Reload clears this tab, not downloaded files.")}</p><p>{t("iPhone: откройте в Safari → Поделиться → На экран «Домой». Android: в меню Chrome выберите установку, если она доступна. В Telegram экспорт и печать могут отличаться: для сохранения откройте сайт в Safari или Chrome.", "iPhone: open in Safari → Share → Add to Home Screen. Android: use Chrome’s Install option if available. If export or printing is unavailable in Telegram, open the site in Safari or Chrome.")}</p></details>}
           {publicMode && [0,1].includes(tab) && <details className="public-info"><summary>{t("Вставить текст договора", "Paste contract text")}</summary><textarea value={paste} maxLength={250000} onChange={e=>setPaste(e.target.value)} aria-label={t("Текст договора", "Contract text")}/><button disabled={busy||!paste.trim()} onClick={()=>{const val=paste;setPaste("");void upload([new File([val], t("Вставленный договор.txt","Pasted contract.txt"),{type:"text/plain"})])}}>{t("Разобрать текст", "Review text")}</button><p>{t("Можно открыть PDF (включая сканы), TXT или DOCX без правок. В Telegram на iPhone выберите «Файлы» или «Обзор»; если вложение недоступно, сохраните его в приложение Файлы или откройте сайт в Safari. Старый DOC сохраните как DOCX. Сканы распознаются локально (OCR, русский и английский), до 16 страниц сканов. Сверяйте результат с оригиналом.", "Also accepts PDF (including scans), TXT and DOCX without revisions. In Telegram on iPhone select Files/Browse; if unavailable save the file to Files or open in Safari. Convert old DOC to DOCX. Scans use local OCR (Russian and English), up to 16 scanned pages. Verify against original.")}</p></details>}
+          {publicMode && [0,1,4].includes(tab) && <div className="public-info photo-actions"><button disabled={busy} onClick={()=>photos.current?.click()}>{t("Выбрать фото страниц","Choose page photos")}</button><button disabled={busy} onClick={()=>camera.current?.click()}>{t("Снять фото","Take photo")}</button><p>{t("PNG/JPEG, до 10 фото по порядку, 5 МБ и 16 Мп каждое, 20 МБ вместе. Камера открывается только по нажатию; если она недоступна, выберите сохранённые фото. HEIC не поддерживается. OCR может ошибаться: автоматический протокол отключён.","PNG/JPEG, up to 10 photos in order, 5 MB and 16 MP each, 20 MB total. Camera opens only when tapped; choose saved photos if unavailable. HEIC unsupported. OCR can be wrong: automatic draft disabled.")}</p></div>}
           {uploadProgress && <div><p role="status" aria-live="polite">{uploadProgress}</p><button onClick={()=>importCancel.current?.abort()}>{t("Отменить импорт","Cancel import")}</button></div>}
           {publicMode && !!d?.ocrPages?.length && <p role="alert" className="public-info">{t("OCR — машинное распознавание может содержать ошибки. Сверьте цитаты и цифры с оригиналом. Распознаны страницы: ","OCR may contain recognition errors. Verify quotes and figures against the original. Recognized pages: ")}{d.ocrPages.join(", ")}</p>}
           {publicMode && d?.ocrIssue && <p role="alert">{importError(d.ocrIssue as ImportErrorCode,"PDF")}</p>}
           {msg && <p role="alert">{msg}</p>}
-          {publicMode && !!d?.missingPages?.length && <p role="alert" className="public-info">{t("Неполный анализ: на страницах без текстового слоя информация не проверена. Страницы: ","Partial analysis: pages without text were not reviewed. Pages: ")}{d.missingPages.join(", ")}</p>}
+          {publicMode && !!d?.missingPages?.length && <p role="alert" className="public-info">{t("Неполный анализ: нераспознанные страницы не проверены. Страницы: ","Partial analysis: unrecognized pages were not reviewed. Pages: ")}{d.missingPages.join(", ")}</p>}
           {en && (
             <p>
               Russian documents only. Legal excerpts and draft wording remain in
@@ -1292,7 +1305,7 @@ function App() {
                 />
               )}
               <p>
-                {publicMode ? "TXT ≤ 1 MB · PDF/DOCX ≤ 5 MB · " : "PDF, DOCX, TXT · 5 MB · "}
+                {publicMode ? "TXT ≤ 1 MB · PDF/DOCX/PNG/JPEG ≤ 5 MB · " : "PDF, DOCX, TXT · 5 MB · "}
                 {t(
                   publicMode?"До 80 страниц, включая до 16 страниц OCR. Загружайте только доверенные файлы.":"До 80 страниц. Нужен текстовый слой. Загружайте только доверенные файлы.",
                   publicMode?"Up to 80 pages, including up to 16 OCR scan pages. Trusted files only.":"Up to 80 pages. Text layer required. Trusted files only.",

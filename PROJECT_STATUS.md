@@ -9,3 +9,8 @@ Original project reports macOS Apple Silicon local tests (23 unit, 20 benchmark,
 
 ## P1 separate experimental branch
 P1 from remote P0 56d98ba adds 24 authored supply-context regression hypotheses (23 meet expected behavior, 1 specific XFAIL, 0 unexpected failures; not a legal accuracy benchmark) and three targeted false-positive corrections plus manual-only conditional cancellation. It also integrates an offline, read-only lexical search over the reviewed-edition staging registry, exact identifiers/date bounds and exact-token matching, fail-closed for invalid/ambiguous histories. No embedding model, semantic search, AI inference, current legal corpus or browser integration is claimed. Zero additional verified current legal records; browser search is unchanged. P1 is independent of P0/V5 live status.
+
+
+Separate P1 image OCR candidate from PR7 remote 3e4a26b; no published update. PNG/JPEG photos grouped as pages, explicit camera file picker, local bounded decode/recognition, partial warning and manual-only OCR findings. No HEIC, no new dependencies. Native iPhone/Telegram unverified.
+
+This photo candidate also integrates independently reviewed, opt-in local-model CLI adapter commits 428cd85/e4e3e928. The deterministic review still returns all findings; the daemon can only order existing exact evidence for manual review. Six excerpts / 3,000 UTF-16 units, explicit consent, incomplete identifier filter, fixed loopback endpoint, schema/quote validation and fallback. No model weights, real model run, public UI integration, new legal sources, or cloud AI; see docs/LOCAL_MODEL.md.

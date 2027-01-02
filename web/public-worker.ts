@@ -8,6 +8,7 @@ self.onmessage = async ({ data: { path, body } }) => {
     let result;
     if(path === 'sources') result = Russia.sources;
     else if(path === 'research') result = research(body.q,body.date);
+    else if(path==='file/images'){const {readImages}=await import('./public-image.ts');result=await readImages(body,progress);}
     else if(['file/txt','file/docx','file/pdf'].includes(path) && body instanceof Blob) {
       if(!body.size)throw new ImportError('EMPTY');
       if(body.size>(path==='file/txt'?1000000:5000000))throw new ImportError('SIZE');

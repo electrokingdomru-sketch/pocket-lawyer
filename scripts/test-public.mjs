@@ -52,3 +52,41 @@ test('OCR static asset guard only allows local model/script GETs and rejects net
  assert.throws(()=>fake.importScripts('https://outside.test/code.js'));
  assert.throws(()=>new fake.XMLHttpRequest());
 });
+test('PNG/JPEG signature, bounded dimensions, malformed and oversized image batches',async()=>{
+ const {createCanvas}=await import('@napi-rs/canvas');
+ const {imageDimensions,validatePhotos}=await import('../web/public-image.ts');
+ const {detectFormat}=await import('../web/public-errors.ts');
+ const c=createCanvas(900,600);
+ for(const fmt of ['png','jpeg']){
+  const b=new Uint8Array(c.toBuffer(fmt==='png'?'image/png':'image/jpeg'));
+  assert.deepEqual(imageDimensions(b),{kind:fmt,width:900,height:600});
+  assert.equal(await detectFormat(new File([b],'unknown',{type:'application/octet-stream'})),'image');
+  assert.throws(()=>imageDimensions(b.slice(0,20)));
+  if(fmt==='png'){
+   const huge=b.slice();new DataView(huge.buffer).setUint32(16,6501);
+   assert.throws(()=>imageDimensions(huge),e=>e.code==='IMAGE_PIXELS');
+  }
+ }
+ await assert.rejects(detectFormat(new File(['fake'],'fake.heic',{type:'image/heic'})),e=>e.code==='FORMAT');
+ await assert.rejects(detectFormat(new File(['fake'],'fake.jpg',{type:'image/jpeg'})),e=>e.code==='FORMAT');
+ assert.throws(()=>validatePhotos(Array(11).fill(new Blob(['a']))),e=>e.code==='IMAGE_COUNT');
+ assert.throws(()=>validatePhotos([new Blob([new Uint8Array(5000001)])]),e=>e.code==='IMAGE_SIZE');
+ assert.throws(()=>validatePhotos(Array(5).fill(new Blob([new Uint8Array(5000000)]))),e=>e.code==='IMAGE_SIZE');
+ assert.equal((await run('file/images',[new Blob([new Uint8Array(5000001)])])).code,'IMAGE_SIZE');
+});
+test('duplicate PNG and JPEG frames, unsupported frames, DNL and truncation rejected before decode',async()=>{
+ const {createCanvas}=await import('@napi-rs/canvas');
+ const {imageDimensions}=await import('../web/public-image.ts');
+ const c=createCanvas(900,600);
+ const png=c.toBuffer('image/png'),ihdr=Buffer.from(png.subarray(8,33));ihdr.writeUInt32BE(65000,8);ihdr.writeUInt32BE(65000,12);
+ assert.throws(()=>imageDimensions(Buffer.concat([png.subarray(0,33),ihdr,png.subarray(33)])),e=>e.code==='IMAGE_INVALID');
+ const jpg=c.toBuffer('image/jpeg');
+ let p=2;
+ while(p<jpg.length&&![0xc0,0xc1,0xc2].includes(jpg[p+1]))p+=2+jpg.readUInt16BE(p+2);
+ assert.ok(p<jpg.length);
+ const size=jpg.readUInt16BE(p+2),frame=Buffer.from(jpg.subarray(p,p+2+size));
+ frame.writeUInt16BE(65000,5);frame.writeUInt16BE(65000,7);
+ const unsupported=Buffer.from(frame);unsupported[1]=0xc3;
+ for(const x of [Buffer.concat([jpg.subarray(0,p+size+2),frame,jpg.subarray(p+size+2)]),Buffer.concat([jpg.subarray(0,p),unsupported,jpg.subarray(p)]),Buffer.concat([jpg.subarray(0,p+size+2),unsupported,jpg.subarray(p+size+2)]),jpg.subarray(0,jpg.length-2),Buffer.concat([jpg.subarray(0,p+size+2),Buffer.from([255,220,0,4,0,1]),jpg.subarray(p+size+2)])])assert.throws(()=>imageDimensions(x),e=>e.code==='IMAGE_INVALID');
+ assert.deepEqual(imageDimensions(jpg),{kind:'jpeg',width:900,height:600});
+});
