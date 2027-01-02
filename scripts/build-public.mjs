@@ -1,0 +1,28 @@
+import fs from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {build} from 'esbuild';
+import {createCanvas, loadImage} from '@napi-rs/canvas';
+const out=process.env.POCKET_PUBLIC_OUT||'dist-public-ocr';
+await fs.mkdir(out,{recursive:true});
+await build({entryPoints:{app:'web/app.tsx','public-worker':'web/public-worker.ts'},outdir:out,bundle:true,format:'esm',splitting:false,minify:true,target:'es2022',define:{__POCKET_PUBLIC__:'true','process.env.NODE_ENV':'"production"'},alias:{'node:crypto':'./web/browser-hash.ts'},external:['./pdf-lib.mjs']});
+await fs.copyFile('node_modules/pdfjs-dist/legacy/build/pdf.min.mjs',out+'/pdf-lib.mjs');
+await fs.copyFile('node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs',out+'/pdf-worker.mjs');
+await fs.mkdir(out+'/ocr',{recursive:true});
+await fs.copyFile('web/ocr-sandbox.js',out+'/ocr/ocr-sandbox.js');
+await fs.copyFile('node_modules/tesseract.js/dist/worker.min.js',out+'/ocr/tesseract-worker.min.js');
+for(const f of ['tesseract-core-lstm.wasm.js','tesseract-core-simd-lstm.wasm.js'])await fs.copyFile('node_modules/tesseract.js-core/'+f,out+'/ocr/'+f);
+for(const l of ['rus','eng'])await fs.copyFile('node_modules/@tesseract.js-data/'+l+'/4.0.0_best_int/'+l+'.traineddata.gz',out+'/ocr/'+l+'.traineddata.gz');
+let html=(await fs.readFile('web/index.html','utf8')).replaceAll('="/','="./').replace('src="./app.js" defer','src="./app.js" type="module"').replace('<title>', `<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; worker-src 'self'; connect-src 'none'; manifest-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'"><link rel="apple-touch-icon" href="./icon192.png"><title>`);
+await fs.writeFile(out+'/index.html',html);
+let manifest=(await fs.readFile('web/manifest.webmanifest','utf8')).replaceAll('"/','"./');
+await fs.writeFile(out+'/manifest.webmanifest',manifest);
+await fs.copyFile('web/icon.svg',out+'/icon.svg');
+for(const n of [192,512]){const c=createCanvas(n,n);c.getContext('2d').drawImage(await loadImage(await fs.readFile('web/icon.svg')),0,0,n,n);await fs.writeFile(out+'/icon'+n+'.png',c.toBuffer('image/png'));}
+const files=['index.html','app.js','app.css','public-worker.js','pdf-lib.mjs','pdf-worker.mjs','manifest.webmanifest','icon.svg','icon192.png','icon512.png'];
+const hash=createHash('sha256');for(const f of [...files,...(await fs.readdir(out+'/ocr')).sort().map(f=>'ocr/'+f)])hash.update(await fs.readFile(out+'/'+f));
+await fs.writeFile(out+'/sw.js',`const base=self.registration.scope,prefix='pocket-public:'+base+':',key=prefix+'${hash.digest('hex').slice(0,20)}',files=${JSON.stringify(files)}.map(x=>new URL(x,base).href);
+self.addEventListener('install',e=>e.waitUntil(caches.open(key).then(c=>c.addAll(files)).then(()=>self.skipWaiting())));
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(prefix)&&k!==key).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;let u=new URL(e.request.url);if(e.request.mode==='navigate' && u.origin===new URL(base).origin&&(u.pathname===new URL(base).pathname||u.pathname===new URL(files[0]).pathname))u=new URL(files[0]);if(files.includes(u.href))e.respondWith(caches.open(key).then(async c=>(await c.match(u.href))||fetch(u.href)));});`);
+const notices=['LICENSE','NOTICE','THIRD_PARTY_NOTICES.md',...(await fs.readdir('docs/licenses')).map(f=>'docs/licenses/'+f)];
+await fs.writeFile(out+'/LICENSES.txt',(await Promise.all(notices.map(async f=>'\n--- '+f+' ---\n'+await fs.readFile(f,'utf8')))).join('\n'));

@@ -1,7 +1,9 @@
-# Decisions · 2027-01-01
-
-- Supplier-side Russian equipment contracts are the first playbook. All thresholds represent negotiation policy. Legal invalidity is never inferred.
-- Use Node 24, React and a shared TypeScript core to avoid two runtime environments and duplicated parsing logic. No SSR, database or model service is necessary.
-- Keep cases ephemeral. Prefer incomplete but explicitly dated snapshots to unverified claims about current law. Defer full-text ingestion until reuse terms, resources and edition provenance are known.
-- Apache-2.0 applies to project code. Keep third-party obligations separate. No imported competitor source, training data or proprietary databases.
-- Publish a release candidate. Hold a stable version for independent source, parser and platform checks. No model choice before an offline benchmark.
+# Decisions · 2027-01-02
+- First playbook: Russian B2B equipment supply from supplier perspective; thresholds mean negotiation policy, not legal invalidity. Rules are deterministic and bounded. Statutory links are historical unless a reviewed applicable edition proves otherwise. Without source, refuse a legal conclusion.
+- Browser public build uses React/TypeScript shared core, no accounts or remote model, default ephemeral document and history state; ordinary static hosting metadata is not document content. Loopback REST/CLI remain separate; never publish Node server. Russian/English controls and theme support retained.
+- Local OCR uses pinned Tesseract.js and Russian/English models only on PDF pages lacking extracted text, separate workers and bounded raster. No global CSP relaxation; JS allowlist is defense in depth, not a browser worker response CSP. OCR error/partial analysis/approximate text must be visible and in exported context.
+- Clause matcher preserves original UTF-16 offsets and exact extracted quote within each page. No synthetic cross-page range; suspected continuation is a manual signal. Negation/actor heuristics are not universal language understanding. No day-unit conversion without a verified calendar. Coverage is candidate keyword evidence, not determination of legally essential terms.
+- Corpus staging importer accepts reviewed local records with validated dates, source provenance and integrity, fails closed; no retroactivity support and none are automatically promoted to public search.
+- Prefer reproducible pinned Pages builds and allowlisted static artifacts. Deployment disabled unless owner explicitly opts in; do not push, merge, alter Pages settings or publish unreviewed output.
+- Apache-2.0 project, third-party notices shipped separately. No imported competitor code, datasets or private documents. Local AI/RAG candidates await offline benchmark and license review, not chosen or downloaded for this phase.
+- Preserve independent review and real-device validation before stable tag. Do not turn synthetic assertions into legal accuracy or adoption claims.

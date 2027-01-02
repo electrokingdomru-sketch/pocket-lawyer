@@ -1,0 +1,75 @@
+name: Public browser Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Publish tested artifact (Pages source must already be GitHub Actions)
+        type: boolean
+        default: false
+permissions: {}
+concurrency:
+  group: pocket-lawyer-pages-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'electrokingdomru-sketch/pocket-lawyer' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      POCKET_PUBLIC_OUT: dist-public-ocr
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: npm test
+      - run: npm run bench
+      - run: npm run test:public
+      - name: Validate only intended static files including OCR and licenses
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path('dist-public-ocr')
+          expected=set('index.html app.js app.css public-worker.js pdf-lib.mjs pdf-worker.mjs manifest.webmanifest icon.svg icon192.png icon512.png sw.js LICENSES.txt ocr/ocr-sandbox.js ocr/tesseract-worker.min.js ocr/tesseract-core-lstm.wasm.js ocr/tesseract-core-simd-lstm.wasm.js ocr/rus.traineddata.gz ocr/eng.traineddata.gz'.split())
+          entries=list(root.rglob('*'))
+          assert not any(p.is_symlink() for p in entries), 'Unexpected symbolic link'
+          assert all(p.is_dir() or p.is_file() for p in entries), 'Unexpected file type'
+          found={p.relative_to(root).as_posix() for p in entries if p.is_file()}
+          assert found==expected, f'Unexpected/missing assets: {found ^ expected}'
+          assert all((root/f).stat().st_size>0 for f in expected), 'Empty asset'
+          assert "connect-src 'none'" in (root/'index.html').read_text(), 'Public CSP regression'
+          PY
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        with:
+          path: dist-public-ocr
+          retention-days: 1
+  deploy:
+    needs: build
+    if: github.repository == 'electrokingdomru-sketch/pocket-lawyer' && github.ref == 'refs/heads/main' && ((github.event_name == 'push' && vars.POCKET_PAGES_AUTODEPLOY == 'true') || (github.event_name == 'workflow_dispatch' && inputs.deploy == true))
+    permissions:
+      pages: write
+      id-token: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+        with:
+          enablement: false
+      - name: Deploy reviewed artifact
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

@@ -841,3 +841,9 @@ textarea {
   width: 100%;
   margin-bottom: 12px;
 }
+.public-info{margin:.65rem 0;padding:.6rem .88rem;background:var(--white);border:1px solid var(--line);border-radius:.7rem; font-size:.91rem}
+.public-info summary{cursor:pointer;color:var(--ink);font-weight:600}
+.public-info textarea{width:100%;min-height:6rem;margin:.75rem 0}
+.coverage-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:.5rem}
+.coverage-grid>div{border:1px solid var(--line);border-radius:.5rem;padding:.45rem;min-width:0}
+.coverage-grid small{display:block;color:var(--soft)}

@@ -1,9 +1,8 @@
-# Project status · 2027-01-01
-
-0.1.0-rc.1, Apache-2.0. [Public repository](https://github.com/electrokingdomru-sketch/pocket-lawyer) · [Issues](https://github.com/electrokingdomru-sketch/pocket-lawyer/issues) · [Next steps](ROADMAP.md).
-
-Local verification on Apple Silicon, Node 24.21.0 and Chrome. Typecheck and production bundle built. A fresh git archive was installed from the npm cache with lifecycle scripts off. 23 unit tests, 20 synthetic benchmark assertions and six Playwright tests passed, including a two-page PDF, DOCX round trip, browser print output, mobile layout and HTTP guard checks. npm audit reported no known vulnerabilities at the check time. No claim of exhaustive safety or legal correctness.
-
-Restart with npm start after building. See [installation](docs/INSTALL.md), [architecture](ARCHITECTURE.md), [decisions](DECISIONS.md), [source policy](docs/SOURCES.md), [known limitations](BLOCKERS.md), [OSS audit](docs/OPEN_SOURCE_AUDIT.md) and [competitive analysis](docs/COMPETITIVE_ANALYSIS.md).
-
-Next work should start with issues #1 and #2. Stable release pending independent verification. No hosted service, monetization, third-party promotion, model download or user tracking.
+# Project status · 2027-01-02
+0.1.0-rc.1 (experimental), Apache-2.0. Repository: https://github.com/electrokingdomru-sketch/pocket-lawyer.
+- Public Sites V4 is live per owner-thread deployment. It provides browser-only local PDF/DOCX/TXT and Russian/English OCR for PDF pages lacking extracted text. Chromium synthetic full scan, mixed PDF, risk retrieval, OCR warning in protocol and cancellation were tested. Native iPhone Telegram OCR remains unverified.
+- GitHub main e2ce079; gh-pages 11dac246 is an older static build, public-web-beta 6bec00b is the earlier V1 source branch. This work preserves V4 source commit b58c23d in a new local branch p0/contract-context-20270102. P0 is not pushed, merged or published.
+- P0 improves clause context, exact page-specific offsets, selected party/negation cases, exception review and same-stage same-unit deadline checks. Keyword coverage checklist is separate from negotiation risks. Detected cross-page and conditional ambiguous findings require manual review; no unified quote is fabricated. This is not general NLP or legal validity detection.
+- Reviewed edition staging/import is implemented and tested; official source research documented; zero additional verified current legal editions added. Public legal search remains eight historical excerpts, applicability not established. No AI inference, RAG, accounts or network document processing.
+- See TEST_REPORT.md, ROADMAP.md, DECISIONS.md, BLOCKERS.md and docs/PAGES_DEPLOYMENT.md.
+Original project reports macOS Apple Silicon local tests (23 unit, 20 benchmark, six Playwright, dependency audit at that time); that historical verification is not a new P0 test.

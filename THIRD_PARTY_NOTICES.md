@@ -22,3 +22,9 @@ PDF.js extracts text. The canvas binding supports PDF.js and the build of the ap
 Build and test tools include TypeScript and Playwright (Apache-2.0), esbuild, Prettier and type packages (MIT). See the lockfile and notices in the installed distributions. They are not shipped here as executables. Native binaries may bundle additional software, see the platform package SBOM.
 
 No code, model, annotations or training set imported from the legal platforms audited in [the research notes](docs/OPEN_SOURCE_AUDIT.md). Legal excerpts carry separate source metadata. No commercial editorial material is included. See [MIT](https://opensource.org/license/mit), [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) and [AGPL section 13](https://www.gnu.org/licenses/agpl-3.0.html#section13).
+
+Public static build: @noble/hashes 2.0.1, [MIT](docs/licenses/noble-hashes.txt), used to verify unchanged legal-source checksums inside the browser worker.
+
+OCR candidate: Tesseract.js 6.0.1 (Apache-2.0), tesseract.js-core 6.1.2 (Apache-2.0), model packages @tesseract.js-data/rus 1.0.0 and @tesseract.js-data/eng 1.0.0 (package metadata MIT; model files derived from upstream Apache-2.0 Tesseract traineddata, see https://github.com/tesseract-ocr/tessdata and https://github.com/naptha/tessdata). Distribute their license texts and bundled third-party notices in docs/licenses. Exact npm archive integrity recorded in package-lock.json. No CDN assets are used. Static files are local copies of pinned packages, loaded only when OCR is required.
+
+Leptonica license: docs/licenses/leptonica.txt. Model packaging metadata and MIT terms: docs/licenses/tesseract-data-packaging.txt.
