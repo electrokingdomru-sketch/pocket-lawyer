@@ -860,3 +860,20 @@ textarea {
 .guided-navigation button { min-height:44px; }
 .guided-preview { white-space:pre-wrap; overflow-wrap:anywhere; min-height:24rem; width:100%; }
 @media(max-width:480px){ .guided-steps {grid-template-columns:repeat(2,minmax(0,1fr))} .guided-builder .pair {grid-template-columns:1fr;} .guided-builder .actions {flex-wrap:wrap;} .guided-builder .guided-preview {min-height:20rem;} }
+.scenario-calculator .scenario-field input,.scenario-calculator .scenario-field textarea,.scenario-calculator select {width:100%;min-width:0;}
+.scenario-calendar {border:1px solid currentColor;border-radius:.5rem;padding:.7rem;min-width:0;margin:.8rem 0;}
+.scenario-weekdays {display:flex;flex-wrap:wrap;gap:.45rem;}
+.scenario-weekdays label {display:flex;align-items:center;min-height:44px;margin:0;padding:0 .35rem;gap:.3rem;}
+.scenario-error {color:#b83232;font-weight:600;}
+.dark .scenario-error {color:#ffa9a9;}
+.scenario-actions {flex-wrap:wrap;}
+.scenario-actions button {min-height:44px;}
+.scenario-result {border-top:1px solid currentColor;margin-top:1rem;padding-top:1rem;overflow-wrap:anywhere;}
+.scenario-result dl {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin:.5rem 0;}
+.scenario-result dl>div {padding:.6rem;border:1px solid currentColor;border-radius:.4rem;min-width:0;overflow-wrap:anywhere;}
+.scenario-result dt {font-size:.82rem;}
+.scenario-result dd {font-size:1.04rem;font-weight:600;margin:.25rem 0 0;}
+.scenario-total {font-size:1.6rem;display:block;}
+.scenario-caution {font-size:.9rem;}
+.scenario-assumptions {margin:.6rem 0;}
+@media(max-width:480px){.scenario-calculator .pair,.scenario-result dl {grid-template-columns:minmax(0,1fr);}.scenario-calculator .scenario-actions button {width:100%;}}

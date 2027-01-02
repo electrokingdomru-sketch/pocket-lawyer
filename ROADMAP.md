@@ -26,3 +26,7 @@ Opt-in local-model adapter prototype (CLI only) is implemented and tested with m
 P2 draft constructor candidate implemented: four-step local wizard, explicit evidence status, recipient/channel, chronological dates, payment demand reference and amount, unsigned draft and preview/export confirmation. Templates are not jurisdiction-specific procedural advice and do not establish claim eligibility; validated legal-source integration, procedural submission rules, native-device verification and counsel review remain future work.
 
 P2 explicit scenario calculator core/CLI added; browser calculator UI remains the earlier penalty calculator. Future release may expose new calculators via a separate guided UI with verified user-selected calendar/rate bases. Do not infer statutory rules, official holidays, limitation periods or updated law from arithmetic alone.
+
+P2 exact calculator GUI candidate implemented with same core as CLI, RU/EN, explicit parameters/results and input refusal. Existing penalty UI retained. Native browser/mobile layout and interaction must still be verified; legal calendar/rate data is not inferred or bundled.
+
+Case cabinet core candidate integrated; future opt-in UI must present clear local-session and encrypted backup boundaries, explicit confirmation before replacement, no auto storage, no inferred legal due dates, and browser/native WebCrypto tests. No real client documents or sensitive use before independent review of client UI and privacy. No account/server sync yet.
