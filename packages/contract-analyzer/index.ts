@@ -37,7 +37,7 @@ export const rules: Rule[] = [
     "advance",
     "Нет аванса",
     2,
-    /без (?:аванс|предоплат)|(?:аванс|предоплат)\w*.{0,20}(?:не предусмотр|не выплач|составляет 0\s*%)/iu,
+    /без (?:аванс|предоплат)|(?:аванс|предоплат)[а-яё]*.{0,20}(?:не предусмотр|не выплач|составляет 0\s*%)/iu,
     "Закупку придётся финансировать самостоятельно.",
     "До размещения заказа покупатель перечисляет аванс 40% цены партии.",
   ],
@@ -150,22 +150,130 @@ export const rules: Rule[] = [
     "Изменение закупочных затрат более чем на 5% запускает переговоры. Новая цена действует после письменного соглашения.",
   ],
 ];
-export function parts(pages: Page[]) {
-  return pages.flatMap(({ page, text }) =>
-    Array.from(text.matchAll(/[^\r\n]+/g))
-      .filter((m) => m[0].trim())
-      .map((m) => ({
-        page,
-        start: m.index,
-        end: m.index + m[0].length,
-        quote: m[0],
-        clause:
-          m[0]
-            .trim()
-            .match(/^\d+(?:\.\d+)*[.)]?(?=\s)/)?.[0]
-            .replace(/[.)]$/, "") || "",
-      })),
-  );
+// Keep original UTF-16 offsets; no synthetic text is used as a quote.
+type Part = { page: number | null; start: number; end: number; quote: string; clause: string };
+const clausePrefix = /^\s*(\d+(?:\.\d+)+(?:[.)])?|\d+[.)])(?=\s)/;
+function clauseId(text: string) {
+  return text.match(clausePrefix)?.[1]?.replace(/[.)]$/, "") ?? "";
+}
+export function parts(pages: Page[]): Part[] {
+  return pages.flatMap(({ page, text }) => {
+    const out: Part[] = [];
+    let current: Part | undefined;
+    for (const m of text.matchAll(/[^\r\n]+/g)) {
+      if (!m[0].trim()) { current = undefined; continue; }
+      const start = m.index, end = start + m[0].length, id = clauseId(m[0]);
+      const gap = current ? text.slice(current.end, start) : "";
+      const blank = (gap.match(/\r\n|\r|\n/g)?.length ?? 0) > 1;
+      const value=m[0].trim();
+      const letters=value.match(/[а-яёa-z]/giu)??[];
+      const heading=letters.length>=4&&value===value.toUpperCase() ||
+        /^(?:подписи(?:\s+сторон)?|реквизиты(?:\s+сторон)?|адреса(?:\s+сторон)?|(?:поставщик|покупатель)\s*[:_]|м\.п\.|подпись\s*[:_])/iu.test(value);
+      const continuation = current && !id && !blank && !heading &&
+        (current.clause || (!/[.!?;:]\s*$/.test(current.quote) && (/^[а-яёa-z]/u.test(m[0].trim()) || /^(?:\d+(?:[.,]\d+)?\s*%|\d+\s*(?:(?:календарн|рабоч|банковск)\S*\s*)?(?:дн|ден))/iu.test(m[0].trim()))));
+      if (continuation) {
+        current!.end = end;
+        current!.quote = text.slice(current!.start, end);
+      } else {
+        current = { page, start, end, quote: text.slice(start, end), clause: id };
+        out.push(current);
+      }
+    }
+    return out;
+  });
+}
+const norm = (text: string) => text.replace(clausePrefix, "").replace(/\s+/g," ").trim().toLowerCase().replaceAll("ё","е");
+// Split distinct sentences and semicolon-delimited provisions, preserving decimals
+// and clause-level evidence. Explicit topical anchors delimit numbers.
+function windows(quote: string) {
+  const text=norm(quote);
+  // Only an explicit conditional continuation is joined across a semicolon.
+  return text.replace(/;\s*(?=(?:в таких случаях|в таком случае|при этом|в этом случае)(?=\s|[,:—-]))/gu," ").split(/;|[!?]\s+|\.(?=\s+[а-яa-z])/u).map(x=>x.trim()).filter(Boolean);
+}
+const payAnchor=/(?:оплат[а-я]*|оплач[а-я]*|платеж[а-я]*|отсроч[а-я]*|расчет[а-я]*)/gu;
+type DayUnit="calendar"|"working"|"banking"|"unspecified";
+type PaymentTerm={days:number;unit:DayUnit};
+const dayValue=/(\d{1,4})\s*(?:\([^)]{1,80}\)\s*)?(?:(календарн|рабоч|банковск)\S*\s*)?(?:дн[а-я]*|ден[а-я]*)/u;
+const unitLabel:Record<DayUnit,string>={calendar:"календарные дни",working:"рабочие дни",banking:"банковские дни (проверить определение)",unspecified:"вид дней не указан"};
+const stopTopic=/(?:[,;]\s*)(?:поставк|доставк|гарант|приемк|неустойк|штраф|пен[ия]|возврат|ремонт|срок поставки|срок гарантии)/u;
+function paymentDays(text:string) {
+  const values:PaymentTerm[]=[];
+  for(const a of text.matchAll(payAnchor)){
+    let tail=text.slice(a.index+a[0].length,a.index+a[0].length+140);
+    tail=tail.split(stopTopic)[0];
+    const v=tail.match(dayValue);
+    if(v)values.push({days:+v[1],unit:v[2]==="календарн"?"calendar":v[2]==="рабоч"?"working":v[2]==="банковск"?"banking":"unspecified"});
+  }
+  return values;
+}
+function stage(text:string) {
+  if(/аванс|предоплат/.test(text))return "advance";
+  if(/остаток|окончательн|финальн|после приемки|после подписания акта/.test(text))return "final";
+  if(/этап|транш|партия|по частям|рассрочк/.test(text))return "other";
+  return "unspecified";
+}
+function actor(text:string,role:string,verbs:string){
+  const roleWord="(?:"+role+")";
+  const action="(?:"+verbs+")";
+  return new RegExp(roleWord+"\\s+(?:вправе\\s+|обязан\\s+|имеет право\\s+)?"+action+"|"+action+"\\s+"+roleWord,"u").test(text)
+}
+const buyerRole="покупатель|заказчик",supplierRole="поставщик|продавец";
+const payVerbs="обязан\\s+(?:уплатить|выплатить|заплатить)|уплачивает|платит|несет|обязан|выплачивает|уплатить|выплатить";
+function buyerOnly(text:string) {
+  return (actor(text,buyerRole,payVerbs)||/(?:с|для)\s+(?:покупателя|заказчика)/u.test(text)) &&
+    !(actor(text,supplierRole,payVerbs)||/(?:с|для)\s+(?:поставщика|продавца)/u.test(text));
+}
+function supplierCancelOnly(text:string){
+  const roles=(r:string)=>new RegExp("(?:"+r+")\\s+(?:(?:вправе|может|имеет право)\\s+)?[^.;]{0,80}(?:отказ|расторг)","u").test(text);
+  return roles(supplierRole)&&!roles(buyerRole);
+}
+const exception=/за исключением|кроме|если иное|однако|при условии|в случае/u;
+function suppressed(key:string,text:string){
+  if(key==="cancel"&&supplierCancelOnly(text))return true;
+  if((key==="penalty"||key==="fine")&&buyerOnly(text))return true;
+  if(exception.test(text)&&["cancel","return","payment","penalty","fine"].includes(key))return false;
+  const noPenalty=/(?:штраф[а-я]*|неустойк[а-я]*|пен[яиюе][а-я]*)\s+(?:не\s+(?:начисл|взыск|примен|уплач|выплач|предусмотр)[а-я]*|отсутств[а-я]*)|не\s+(?:начисл|взыск|примен|уплач|выплач)[а-я]*\s+(?:штраф|неустойк|пен[яиюе])/u;
+  if((key==="penalty"||key==="fine")&&(buyerOnly(text)||noPenalty.test(text)))return true;
+  if(key==="cancel"&&/(?:не\s+вправе|не\s+имеет права|не\s+может|запрещено|не допускается)[^.;]{0,80}(?:отказ|расторг)|(?:отказ|расторжен)[^.;]{0,55}не допускается/u.test(text))return true;
+  if(key==="return"&&/(?:не\s+подлежит|не\s+допускается|не\s+вправе|запрещен)[^.;]{0,80}возврат|возврат[^.;]{0,80}(?:не допускается|запрещен)/u.test(text))return true;
+  if(key==="payment"&&/(?:не\s+зависит|независимо)[^.;]{0,100}(?:финансирован|поступлен|заказчик)|(?:финансирован|поступлен)[^.;]{0,80}не является условием/u.test(text))return true;
+  if(key==="cap"&&buyerOnly(text))return true;
+  return false;
+}
+function matchesRule(key:string,re:RegExp,window:string,p:Profile) {
+  if(!re.test(window)||suppressed(key,window))return false;
+  if(key==="delay")return paymentDays(window).some(n=>n.days>p.days);
+  if(key==="penalty"){
+    const anchor=/(?:неустойк[а-я]*|пен[яиюе][а-я]*)/gu;
+    for(const a of window.matchAll(anchor)){
+      const tail=window.slice(a.index+a[0].length,a.index+a[0].length+100).split(/[,;]\s*(?:аванс|предоплат|оплат|скидк|ндс|гарант|цена)/u)[0];
+      const m=tail.match(/(\d+(?:[.,]\d+)?)\s*%/u);
+      if(m&&Number(m[1].replace(",","."))>p.rate)return true;
+    }
+    return false;
+  }
+  return true;
+}
+export type CoverageItem = { key: string; ru:string; en:string; found:boolean; evidence?:Part };
+const coverageRules: [string,string,string,RegExp][]=[
+  ["subject","Предмет / номенклатура","Subject / goods",/предмет|номенклатур|спецификац|переда[её]т.{0,80}(?:товар|оборудован|станок)|поставк.{0,80}(?:товар|оборудован|станок)/iu],
+  ["quantity","Количество / единицы","Quantity / units",/количеств|комплектност|спецификац|\d+\s*(?:шт\.?|ед\.|комплект)/iu],
+  ["price","Цена / НДС","Price / VAT",/цен[аыуе]|стоимост|ндс|рубл|валют/iu],
+  ["payment","Оплата / сроки","Payment / deadlines",/оплат|оплач|предоплат|аванс|плат[её]ж/iu],
+  ["delivery","Поставка / сроки","Delivery / deadlines",/поставк|доставк|отгрузк|срок передачи/iu],
+  ["acceptance","Приёмка / замечания","Acceptance / objections",/при[её]мк|мотивированн.{0,20}замечан|акт.{0,20}передач/iu],
+  ["warranty","Гарантия / дефекты","Warranty / defects",/гарант|дефект|недостатк|брак/iu],
+  ["liability","Ответственность / санкции","Liability / remedies",/ответственност|неустойк|штраф|пен[яиюе]|убытк/iu],
+  ["termination","Изменение / расторжение","Changes / termination",/расторж|отказ|изменени.{0,25}договора/iu],
+  ["dispute","Споры / подсудность","Disputes / jurisdiction",/спор|подсудност|арбитраж|суд.{0,50}мест/iu]
+];
+// A checklist is NOT a finding of legal absence: terms may be in an appendix or unread pages.
+export function coverage(pages:Page[]):CoverageItem[]{
+  const fragments=parts(pages);
+  return coverageRules.map(([key,ru,en,re])=>{
+    const evidence=fragments.find(f=>re.test(f.quote));
+    return {key,ru,en,found:!!evidence,evidence};
+  });
 }
 export function analyze(pages: Page[], p: Profile = defaults) {
   if (
@@ -194,56 +302,61 @@ export function analyze(pages: Page[], p: Profile = defaults) {
     throw Error("Layout");
   const findings: Finding[] = [];
   // Compare explicit payment deadlines only. Different instalments can be intentional.
-  const terms = lines.flatMap((l) => {
-    const match = l.quote.match(
-      /(?:оплат|оплач|плат[её]ж|отсроч).{0,60}?(\d{1,3})\s*(?:(?:календарн|рабоч)\S*\s*)?(?:дн|ден)/i,
-    );
-    return match ? [{ l, days: +match[1] }] : [];
-  });
-  const first = terms[0],
-    other = terms.find((t) => t.days !== first.days);
-  if (other && !p.disabled.includes("delay"))
-    findings.push({
-      ...other.l,
-      key: "conflict",
-      title: "Разные сроки оплаты",
-      level: 2,
-      category: "negotiation",
-      article: "516",
-      why:
-        "В другом фрагменте указан иной срок: «" +
-        first.l.quote +
-        "». Проверьте, относятся ли они к одному этапу.",
-      draft:
-        "Для каждого этапа оплаты стороны указывают в спецификации единый срок и событие, с которого он исчисляется.",
-    });
+  const terms = lines.flatMap(l=>windows(l.quote).flatMap(w=>
+    paymentDays(w).map(term=>({l,...term,stage:stage(w),conditional:/(?:при\s+(?:наличии|отсутствии)|если|в случае|при условии|за исключением)/u.test(w)}))
+  ));
+  // Report only differing unqualified terms. Different instalments are not a conflict.
+  const groups=new Map<string,typeof terms>();
+  for(const term of terms){
+    if(term.stage==="other")continue;
+    const group=groups.get(term.stage)||[];group.push(term);groups.set(term.stage,group);
+  }
+  if(!p.disabled.includes("delay"))for(const group of groups.values()){
+    const byUnit=new Map<DayUnit,typeof terms>();
+    for(const term of group){const g=byUnit.get(term.unit)||[];g.push(term);byUnit.set(term.unit,g);}
+    for(const unitTerms of byUnit.values()){
+      const first=unitTerms[0],other=unitTerms.find(t=>t.days!==first.days&&t.l!==first.l);
+      if(other)findings.push({...other.l,key:"conflict",title:"Разные сроки оплаты",level:2,category:"negotiation",article:"516",manualOnly:first.conditional||other.conditional,
+        why:"В другом фрагменте указан иной срок: «"+first.l.quote+"». Единица: "+unitLabel[first.unit]+". Сравнение без пересчёта; проверьте, относятся ли сроки к одному этапу."+(first.conditional||other.conditional?" Сроки могут относиться к разным условиям, требуется ручная проверка.":""),
+        draft:"Для каждого этапа оплаты стороны указывают единый срок, единицу и событие, с которого он исчисляется."});
+    }
+    const first=group[0],different=group.find(t=>t.unit!==first.unit&&t.l!==first.l);
+    if(different)findings.push({...different.l,key:"unit-review",title:"Уточнить единицы срока оплаты",level:1,category:"negotiation",article:"516",
+      why:"Сроки: "+first.days+" ("+unitLabel[first.unit]+") и "+different.days+" ("+unitLabel[different.unit]+"). Рабочие, календарные, банковские и неуточнённые дни не пересчитывались и не сравнивались как равнозначные. Проверьте этапы оплаты.",
+      draft:"Указать для каждого этапа оплаты точную единицу срока и начальное событие."});
+  }
+  if(findings.length>200)throw Error("Too many matches");
+  // A continuation across physical PDF pages cannot be represented as one exact citation.
+  // Emit a manual review signal with the exact preceding excerpt, never a fused quote.
+  const boundaryParts:Part[]=[];
+  for(let i=0;i<pages.length-1;i++){
+    const current=pages[i],next=pages[i+1];
+    if(current.page===null||next.page===null)continue;
+    const last=parts([current]).at(-1),first=parts([next])[0];
+    if(!last||!first||/[.!?;:]\s*$/.test(last.quote)||first.clause)continue;
+    if(!/^[а-яёa-z0-9]/u.test(first.quote.trim()))continue;
+    if(!last.clause&&!/(?:оплат|поставк|неустойк|ответственност|срок)/iu.test(last.quote))continue;
+    boundaryParts.push(last,first);
+    findings.push({...last,key:"page-context",title:"Проверить продолжение пункта на следующей странице",level:1,category:"negotiation",manualOnly:true,
+      why:"Фрагмент на стр. "+current.page+" возможно продолжается на стр. "+next.page+". Страницы не объединены: точная цитата относится только к первой странице. Проверьте весь пункт вручную.",
+      draft:"Проверить исходный текст на обеих страницах перед предложением любых изменений."});
+  }
   for (const [key, title, level, re, why, draft, article] of rules) {
     if (p.disabled.includes(key)) continue;
     for (const l of lines) {
-      const s = l.quote;
-      if (!re.test(s)) continue;
-      if (
-        key === "delay" &&
-        !Array.from(
-          s.matchAll(
-            /(\d{1,4})\s*(?:\([^)]{1,80}\)\s*)?(?:(?:календарн|рабоч|банковск)\S*\s*)?(?:дн|ден)/gi,
-          ),
-        ).some((m) => +m[1] > p.days)
-      )
-        continue;
-      if (
-        key === "penalty" &&
-        !Array.from(s.matchAll(/(\d+(?:[.,]\d+)?)\s*%/g)).some(
-          (m) => Number(m[1].replace(",", ".")) > p.rate,
-        )
-      )
-        continue;
+      const matching=windows(l.quote).filter(w=>matchesRule(key,re,w,p));
+      if (!matching.length) continue;
+      const specificWhy=key==="delay"
+        ? why+" Срок: "+matching.flatMap(w=>paymentDays(w)).filter(n=>n.days>p.days).map(n=>n.days+" ("+unitLabel[n.unit]+")").join(", ")+". Порог применён к числу в исходной единице; пересчёт не выполнен."
+        : matching.some(w=>exception.test(w))&&["cancel","return","payment","penalty","fine"].includes(key)
+          ? why+" В формулировке есть условие или исключение; проверьте границы применимости вручную."
+          : why;
       findings.push({
         ...l,
         key,
         title,
         level,
-        why,
+        why:specificWhy,
         article,
         draft: draft
           .replace("{rate}", String(p.rate).replace(".", ","))
@@ -252,6 +365,10 @@ export function analyze(pages: Page[], p: Profile = defaults) {
       });
       if (findings.length > 200) throw Error("Too many matches");
     }
+  }
+  for(const finding of findings)if(boundaryParts.some(b=>b.page===finding.page&&b.start===finding.start&&b.end===finding.end)){
+    finding.manualOnly=true;
+    if(finding.key!=="page-context")finding.why+=" Возможное продолжение пункта на соседней странице; требуется ручная проверка полного условия.";
   }
   return findings.sort((a, b) => b.level - a.level);
 }
@@ -263,9 +380,10 @@ export type Finding = ReturnType<typeof parts>[number] & {
   article?: string;
   draft: string;
   category: "negotiation";
+  manualOnly?:boolean;
 };
 export function protocol(name: string, chosen: Finding[]) {
-  if (!chosen.length) throw Error("Empty");
+  if (!chosen.length || chosen.some(f=>f.manualOnly)) throw Error("Empty or manual-only finding");
   return [
     "ПРОТОКОЛ РАЗНОГЛАСИЙ · ПРОЕКТ",
     name,

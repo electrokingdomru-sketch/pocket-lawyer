@@ -43,6 +43,7 @@ import {
 } from "lucide-react";
 import {
   analyze,
+  coverage,
   defaults,
   demo,
   protocol,
@@ -57,6 +58,8 @@ import { penalty } from "../packages/legal-calculators/index.ts";
 import type { Citation } from "../packages/citation-validator/index.ts";
 import { diffLines } from "diff";
 import "./app.css";
+import {publicMode,localRequest} from "./public-client.ts";
+import {ImportError, detectFormat, type ImportErrorCode, type ImportProgress} from "./public-errors.ts";
 let en = false;
 const t = (ru: string, eng: string) => (en ? eng : ru);
 const sample = {
@@ -165,7 +168,8 @@ function Draft({ initial }: { initial: string }) {
     </div>
   );
 }
-async function post(path: string, body: File | object) {
+async function post(path: string, body: File | object, progress?:(p:ImportProgress)=>void,signal?:AbortSignal) {
+  if(publicMode) return localRequest(path,body,progress,signal);
   const file = body instanceof File;
   const res = await fetch("/api/" + path, {
     method: "POST",
@@ -234,8 +238,8 @@ function Research({
         </h2>
         <p>
           {t(
-            "Локальная база по поставке и правам потребителей. Каждый вопрос рассматривается отдельно.",
-            "Local supply and consumer law snapshots. Each query is independent.",
+            "Архив выдержек по поставке и правам потребителей, не актуальная правовая база и не заключение юриста. Каждый вопрос рассматривается отдельно.",
+            "Historical supply and consumer law excerpts, not current legal advice. Each query is independent.",
           )}
         </p>
         <form
@@ -539,7 +543,7 @@ function Privacy({ value }: { value: string }) {
   );
 }
 
-type DocumentItem = { id: number; name: string; pages: Page[] };
+type DocumentItem = { id: number; name: string; pages: Page[]; missingPages?:number[];ocrPages?:number[];ocrIssue?:string };
 function App() {
   const [lang, language] = state(false);
   en = lang;
@@ -562,12 +566,12 @@ function App() {
     [difference, compare] = state(""),
     [notes, note] = state<Record<string, string>>({});
   const file = useRef<HTMLInputElement>(null);
+  const [paste,setPaste]=state("");
   useEffect(() => {
-    fetch("/api/sources")
-      .then((r) => r.json())
+    (publicMode ? localRequest("sources",{}) : fetch("/api/sources").then((r) => r.json()))
       .then(load)
       .catch(() => load([]));
-    navigator.serviceWorker?.register("/sw.js").catch(() => {});
+    navigator.serviceWorker?.register(publicMode ? "./sw.js" : "/sw.js").catch(() => {});
   }, []);
   useEffect(() => {
     document.documentElement.lang = en ? "en" : "ru";
@@ -579,6 +583,7 @@ function App() {
     [docs, profile],
   );
   const items = results[docs.indexOf(d)] ?? [];
+  const checklist=React.useMemo(()=>d?coverage(d.pages):[],[d]);
   const count = (i: number) => items.filter((f) => !i || f.level === i).length;
   const nav = [
     t("Анализ договора", "Contract review"),
@@ -617,33 +622,65 @@ function App() {
     jump(0);
     reset();
   }
-  async function upload(files: FileList | null) {
+  const [uploadProgress,setUploadProgress]=state("");
+  const importCancel=useRef<AbortController|null>(null);
+  function importError(code:ImportErrorCode,format:string){
+    const labels:Record<ImportErrorCode,[string,string]>={
+      COUNT:["В деле уже достигнут лимит в 10 файлов.","The case has reached its 10-file limit."],
+      FORMAT:["Формат не распознан. Выберите PDF, DOCX или TXT.","Unsupported format. Choose PDF, DOCX or TXT."],
+      OLD_DOC:["Старый DOC не поддерживается. Сохраните как DOCX.","Old DOC is unsupported. Convert to DOCX."],
+      EMPTY:["Файл пуст.","File is empty."],SIZE:[`Размер больше лимита (${format==="TXT"?"1":"5"} МБ).`,`File exceeds the ${format==="TXT"?"1":"5"} MB limit.`],
+      PDF_SIGNATURE:["Файл не содержит заголовок PDF. Проверьте формат.","PDF header was not found."],
+      PDF_ENGINE:["Модуль чтения PDF не загрузился. Перезапустите приложение или откройте сайт в Safari.","PDF reader failed to load. Reopen or use Safari."],
+      PDF_PASSWORD:["PDF защищён паролем. Сохраните незашифрованную копию.","PDF is password protected. Save an unencrypted copy."],
+      PDF_PARSE:["PDF не удалось разобрать. Возможно, файл повреждён или использует неподдерживаемые функции.","PDF parsing failed; the PDF may be damaged or unsupported."],
+      PDF_NO_TEXT:["Ни на одной странице не найден текстовый слой. Возможно, это скан; нужно OCR (распознавание).","No text layer on any page. This may need OCR."],
+      PDF_PAGES:["Превышен лимит 80 страниц либо отсутствуют страницы.","Page count is zero or exceeds 80."],
+      TEXT_LIMIT:["Превышен лимит 250 000 знаков.","Exceeds 250,000 characters."],
+      TXT_ENCODING:["TXT не в кодировке UTF-8.","TXT is not valid UTF-8."],
+      TXT_INVALID:["Текст пуст или не является обычным текстом.","Empty or invalid plain text."],
+      DOCX_INVALID:["Не удалось разобрать DOCX. Документ может содержать правки, вложения или повреждённую структуру.","DOCX cannot be read; it may contain revisions, embedded content or invalid structure."],
+      WORKER:["Не удалось запустить локальное чтение. Попробуйте открыть сайт в Safari.","Local reader failed. Try opening the site in Safari."],
+      TIMEOUT:["Локальное чтение не завершилось за допустимое время. Попробуйте меньший документ или Safari.","Reading timed out. Try a smaller document or Safari."],
+      ANALYSIS:["Текст прочитан, но анализ не завершён.","Text was read but analysis failed."],
+      OCR_ENGINE:["Модуль распознавания OCR не запустился или не прочитал страницу. Попробуйте Safari.","OCR could not start or read a page. Try Safari."],OCR_TIMEOUT:["OCR не завершилось за допустимое время.","OCR timed out."],OCR_UNAVAILABLE:["Браузер не поддерживает локальное распознавание сканов. Попробуйте актуальный Safari.","This browser does not support local OCR. Try an up-to-date Safari."],OCR_LIMIT:["Превышен лимит OCR: до 16 страниц сканов на документ.","OCR limit exceeded: 16 scanned pages per file."],CANCELLED:["Импорт отменён.","Import cancelled."]
+    };return t(...labels[code])
+  }
+  async function upload(files: FileList | File[] | null) {
     if (!files?.length) return;
     wait(true);
     tell("");
+    let fileInfo="",activeFormat="";
+    const controller=new AbortController();importCancel.current=controller;
     try {
-      if (files.length + docs.length > 10) throw Error();
+      if (files.length + docs.length > 10) throw new ImportError("COUNT");
       const batch = [];
       for (const f of Array.from(files)) {
-        const ext = f.name.split(".").pop()!.toLowerCase();
-        if (!["docx", "pdf", "txt"].includes(ext) || f.size > 5000000)
-          throw Error();
-        const { pages } = await post("file/" + ext, f);
-        analyze(pages, profile);
-        batch.push({ pages, name: f.name, id: Date.now() + batch.length });
+        fileInfo=f.name+" · "+(f.size/1e6).toFixed(2)+" MB";
+        activeFormat=f.name.split(".").pop()!.toUpperCase();
+        setUploadProgress(fileInfo+" — "+t("Проверяем формат","Checking format"));
+        const ext = publicMode?await detectFormat(f):f.name.split(".").pop()!.toLowerCase();
+        activeFormat=ext.toUpperCase();
+        if (!["docx", "pdf", "txt"].includes(ext))throw new ImportError("FORMAT");
+        if(f.size>(publicMode&&ext==="txt"?1000000:5000000))throw new ImportError("SIZE");
+        const { pages,missingPages,ocrPages,ocrIssue } = await post("file/" + ext, f,p=>setUploadProgress(fileInfo+" — "+(p.stage==="ocr-loading"?t("Загружаем локальные модели OCR (требуется интернет)","Loading local OCR models (internet required)")+(p.percent!==undefined?" "+p.percent+"%":""):p.stage==="ocr"?t("OCR, страница ","OCR, page ")+p.page+" / "+p.total+" · "+(p.percent??0)+"%":p.stage==="page"?t("Страница ","Page ")+p.page+" / "+p.total:t("Читаем локально","Reading locally"))),controller.signal);
+        setUploadProgress(fileInfo+" — "+t("Анализируем текст","Analyzing text"));
+        try{analyze(pages, profile)}catch{throw new ImportError("ANALYSIS")}
+        batch.push({ pages,missingPages,ocrPages,ocrIssue, name: f.name+(ocrPages?.length?" · OCR — "+t("возможны ошибки, сверьте с оригиналом, страницы ","errors possible, verify against original, pages ")+ocrPages.join(", "):"")+(missingPages?.length?" · "+t("НЕПОЛНЫЙ АНАЛИЗ","PARTIAL REVIEW")+" ("+missingPages.join(", ")+")":""), id: Date.now() + batch.length });
       }
       store([...docs, ...batch]);
       choose(batch[0]);
       if (batch.length > 1) jump(1);
-    } catch {
+    } catch(e) {
+      if(publicMode){tell([fileInfo,activeFormat,importError(e instanceof ImportError?e.code:"WORKER",activeFormat)].filter(Boolean).join(" · "));return;}
       tell(
         t(
-          "Загрузка отменена. Проверьте текстовый слой PDF, структуру DOCX без правок или кодировку TXT (UTF-8). До 5 МБ и 80 страниц, всего 10 файлов.",
-          "Batch cancelled. Check text PDF, DOCX without revisions or UTF-8 TXT. Up to 5 MB, 80 pages and 10 files total.",
+          publicMode ? "Публичная версия принимает PDF (включая сканы) и DOCX без правок до 5 МБ, TXT UTF-8 до 1 МБ, до 250 000 знаков и 80 страниц, до 10 файлов. Сканы распознаются локально. Зашифрованные PDF не поддерживаются." : "Загрузка отменена. Проверьте текстовый слой PDF, структуру DOCX без правок или кодировку TXT (UTF-8). До 5 МБ и 80 страниц, всего 10 файлов.",
+          publicMode ? "Use text PDF or DOCX without revisions ≤ 5 MB, TXT UTF-8 ≤ 1 MB, up to 250,000 characters, 80 pages and 10 files. Scans use local OCR. Encrypted PDFs are unsupported." : "Batch cancelled. Check text PDF, DOCX without revisions or UTF-8 TXT. Up to 5 MB, 80 pages and 10 files total.",
         ),
       );
     } finally {
-      wait(false);
+      wait(false);setUploadProgress("");importCancel.current=null;
       if (file.current) file.current.value = "";
     }
   }
@@ -656,7 +693,7 @@ function App() {
       <Upload />
       {busy
         ? t("Чтение…", "Reading…")
-        : t("Загрузить договор", "Upload contract")}
+        : t(publicMode?"Выбрать PDF, DOCX или TXT":"Загрузить договор",publicMode?"Choose PDF, DOCX or TXT":"Upload contract")}
     </button>
   );
   const review = (f: Finding, i: number) => {
@@ -675,7 +712,7 @@ function App() {
             {t(
               f.title,
               titleEN[rules.findIndex((r) => r[0] === f.key)] ??
-                "Conflicting payment terms",
+                (f.key==="unit-review"?"Clarify payment time units":f.key==="page-context"?"Review continuation on next page":"Conflicting payment terms"),
             )}
             <small>
               {loc(f)} {on ? " · ✓" : ""}
@@ -709,12 +746,12 @@ function App() {
             <div className="proposal">
               <strong>
                 <Highlighter />
-                {t("Предлагаемая редакция", "Proposed wording")}
+                {f.manualOnly ? t("Что проверить", "Manual review") : t("Предлагаемая редакция", "Proposed wording")}
               </strong>
               {f.draft}
             </div>
             <div className="actions">
-              <button
+              {!f.manualOnly && <button
                 className={on ? "added" : "outline"}
                 onClick={() =>
                   pick(on ? selected.filter((x) => x !== i) : [...selected, i])
@@ -722,14 +759,14 @@ function App() {
               >
                 {on ? <Check /> : <Plus />}
                 {on ? t("В протоколе", "Included") : t("В протокол", "Include")}
-              </button>
-              {src && (
+              </button>}
+              {src ? (
                 <a target="_blank" rel="noreferrer" href={src.url}>
-                  {t("Ст.", "Art.")} {src.article} {t("ГК РФ", "Civil Code")} ·{" "}
+                  {t("Исторический фрагмент: ст.", "Historical excerpt: art.")} {src.article} {t("ГК РФ", "Civil Code")} ·{" "}
                   {src.edition}
                   <ArrowUpRight />
                 </a>
-              )}
+              ) : <small>{t("Проверенная ссылка не найдена; правовой вывод не формируется.","No verified citation; no legal conclusion.")}</small>}
             </div>
             <details>
               <summary>{t("Заметка к пункту", "Clause note")}</summary>
@@ -831,7 +868,7 @@ function App() {
         hidden
         multiple
         ref={file}
-        accept=".pdf,.docx,.txt"
+        accept={publicMode ? undefined : ".pdf,.docx,.txt"}
         onChange={(e) => upload(e.target.files)}
       />
       {menu && (
@@ -843,7 +880,7 @@ function App() {
       )}
       <aside>
         <div className="brand">
-          <img src="/icon.svg" alt="" />
+          <img src={publicMode ? "./icon.svg" : "/icon.svg"} alt="" />
           Pocket Lawyer
         </div>
         <nav>
@@ -881,7 +918,8 @@ function App() {
           </p>
         </div>
         <div className="version">
-          Pocket Lawyer <span>0.1 RC</span>
+          Pocket Lawyer <span>{publicMode?"0.1 RC · OCR":"0.1 RC"}</span>
+          <div className="feedback-links"><a href="https://github.com/electrokingdomru-sketch/pocket-lawyer" target="_blank" rel="noopener noreferrer">GitHub</a> · <a href="https://github.com/electrokingdomru-sketch/pocket-lawyer/issues" target="_blank" rel="noopener noreferrer">{t("Отзыв / ошибка","Feedback / issue")}</a><small>{t("Не прикладывайте реальные договоры и персональные данные.","Never attach real contracts or personal data.")}</small></div>
         </div>
       </aside>
       <main>
@@ -947,7 +985,13 @@ function App() {
             </div>
             {[0, 1, 4].includes(tab) && uploadButton}
           </div>
+          {publicMode && <details className="public-info"><summary>{t("Публичная бета · Документы остаются на устройстве", "Public beta · Documents stay on your device")}</summary><p>{t("Анализ по правилам, не консультация юриста. База выдержек историческая. Тексты и вопросы не передаются серверу или Telegram. Хостинг видит загрузку страницы и IP. Перезагрузка удалит дело из вкладки, но не удалит скачанные файлы.", "Rule-based review, not legal advice. Sources are historical. Documents and queries are not sent to the server or Telegram. Hosting sees page loads and IP. Reload clears this tab, not downloaded files.")}</p><p>{t("iPhone: откройте в Safari → Поделиться → На экран «Домой». Android: в меню Chrome выберите установку, если она доступна. В Telegram экспорт и печать могут отличаться: для сохранения откройте сайт в Safari или Chrome.", "iPhone: open in Safari → Share → Add to Home Screen. Android: use Chrome’s Install option if available. If export or printing is unavailable in Telegram, open the site in Safari or Chrome.")}</p></details>}
+          {publicMode && [0,1].includes(tab) && <details className="public-info"><summary>{t("Вставить текст договора", "Paste contract text")}</summary><textarea value={paste} maxLength={250000} onChange={e=>setPaste(e.target.value)} aria-label={t("Текст договора", "Contract text")}/><button disabled={busy||!paste.trim()} onClick={()=>{const val=paste;setPaste("");void upload([new File([val], t("Вставленный договор.txt","Pasted contract.txt"),{type:"text/plain"})])}}>{t("Разобрать текст", "Review text")}</button><p>{t("Можно открыть PDF (включая сканы), TXT или DOCX без правок. В Telegram на iPhone выберите «Файлы» или «Обзор»; если вложение недоступно, сохраните его в приложение Файлы или откройте сайт в Safari. Старый DOC сохраните как DOCX. Сканы распознаются локально (OCR, русский и английский), до 16 страниц сканов. Сверяйте результат с оригиналом.", "Also accepts PDF (including scans), TXT and DOCX without revisions. In Telegram on iPhone select Files/Browse; if unavailable save the file to Files or open in Safari. Convert old DOC to DOCX. Scans use local OCR (Russian and English), up to 16 scanned pages. Verify against original.")}</p></details>}
+          {uploadProgress && <div><p role="status" aria-live="polite">{uploadProgress}</p><button onClick={()=>importCancel.current?.abort()}>{t("Отменить импорт","Cancel import")}</button></div>}
+          {publicMode && !!d?.ocrPages?.length && <p role="alert" className="public-info">{t("OCR — машинное распознавание может содержать ошибки. Сверьте цитаты и цифры с оригиналом. Распознаны страницы: ","OCR may contain recognition errors. Verify quotes and figures against the original. Recognized pages: ")}{d.ocrPages.join(", ")}</p>}
+          {publicMode && d?.ocrIssue && <p role="alert">{importError(d.ocrIssue as ImportErrorCode,"PDF")}</p>}
           {msg && <p role="alert">{msg}</p>}
+          {publicMode && !!d?.missingPages?.length && <p role="alert" className="public-info">{t("Неполный анализ: на страницах без текстового слоя информация не проверена. Страницы: ","Partial analysis: pages without text were not reviewed. Pages: ")}{d.missingPages.join(", ")}</p>}
           {en && (
             <p>
               Russian documents only. Legal excerpts and draft wording remain in
@@ -1044,6 +1088,11 @@ function App() {
                       </small>
                     </div>
                   </section>
+                  <details className="panel" open>
+                    <summary><strong>{t("Проверка состава договора","Contract coverage checklist")}</strong> · {checklist.filter(x=>x.found).length}/{checklist.length}</summary>
+                    <p>{t("Наличие ключевых слов не подтверждает полноту или юридическую силу условия. Нет совпадения — проверьте приложения и непрочитанные страницы.", "Keyword matches do not establish completeness or validity. No match: check annexes and unread pages.")}</p>
+                    <div className="coverage-grid">{checklist.map(x=><div key={x.key}><strong>{t(x.ru,x.en)}</strong><small>{x.found?t("Найден фрагмент","Candidate passage found"):t("Не найдено — проверить","Not found — verify")} {x.evidence?.page!=null?" · "+t("стр. ","p. ")+x.evidence.page:""}</small></div>)}</div>
+                  </details>
                   <div className="grid">
                     <div>
                       {selected.length > 0 && (
@@ -1184,7 +1233,7 @@ function App() {
               {docs.map((doc, i) => (
                 <div className="row document" key={doc.id}>
                   <button className="flat grow" onClick={() => choose(doc)}>
-                    {doc.name}
+                    {doc.name}{doc.missingPages?.length ? " · "+t("неполный анализ","partial review")+" ("+doc.missingPages.join(", ")+")":""}
                   </button>
                   <b>
                     {
@@ -1226,6 +1275,7 @@ function App() {
                     .map((f, i) =>
                       [
                         f.name,
+                        t("Проверка состава: совпадения не доказывают полноту. Не найдено — проверить: ", "Coverage: matches do not prove completeness. Not found — verify: ")+coverage(f.pages).filter(x=>!x.found).map(x=>t(x.ru,x.en)).join(", "),
                         ...results[i]
                           .filter((x) => !metric || x.level === metric)
                           .map(
@@ -1242,10 +1292,10 @@ function App() {
                 />
               )}
               <p>
-                PDF, DOCX, TXT · 5 MB ·{" "}
+                {publicMode ? "TXT ≤ 1 MB · PDF/DOCX ≤ 5 MB · " : "PDF, DOCX, TXT · 5 MB · "}
                 {t(
-                  "До 80 страниц. Нужен текстовый слой. Загружайте только доверенные файлы.",
-                  "Up to 80 pages. Text layer required. Trusted files only.",
+                  publicMode?"До 80 страниц, включая до 16 страниц OCR. Загружайте только доверенные файлы.":"До 80 страниц. Нужен текстовый слой. Загружайте только доверенные файлы.",
+                  publicMode?"Up to 80 pages, including up to 16 OCR scan pages. Trusted files only.":"Up to 80 pages. Text layer required. Trusted files only.",
                 )}
               </p>
             </section>
@@ -1289,7 +1339,7 @@ function App() {
                       maxEditLength: 2000,
                     });
                     compare(
-                      result
+                      ([d,ref].filter(x=>x.ocrPages?.length||x.missingPages?.length).map(x=>x.name).join("\n")||"")+(d.ocrPages?.length||ref.ocrPages?.length||d.missingPages?.length||ref.missingPages?.length?"\n\n":"")+(result
                         ?.map(
                           (f) =>
                             (f.added ? "+ " : f.removed ? "− " : "  ") +
@@ -1301,7 +1351,7 @@ function App() {
                               ),
                         )
                         .join("\n") ||
-                        t("Слишком много отличий", "Too many changes"),
+                        t("Слишком много отличий", "Too many changes")),
                     );
                   }
                 }}

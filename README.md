@@ -33,8 +33,8 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173). Stop with Ctrl+C. The first instal
 
 ## Coverage
 
-- 16 configurable Russian-language checks, a limited payment-term conflict signal, clause notes, session batches, line comparison and a negotiation protocol.
-- Text PDFs, basic DOCX and UTF-8 TXT. No OCR, revision acceptance or reliable multi-column extraction. Files up to 5 MB, 80 pages and 250,000 extracted characters. Use trusted files only.
+- 16 configurable Russian supplier-side checks, clause-level context with exact offsets, cautious payment-stage and unit signals, keyword coverage checklist, clause notes, session batches, line comparison and a negotiation protocol.
+- The loopback runtime reads text PDFs, basic DOCX and TXT; OCR is provided in the public browser build. No revision acceptance or reliable multi-column extraction. Files up to 5 MB, 80 pages and 250,000 extracted characters. Use trusted files only.
 - Search-style Q&A over eight dated excerpts, guided Russian claims and letters, pattern redaction, contractual penalty arithmetic. English navigation is available. Legal content and generated terms remain Russian.
 - Local TypeScript libraries, REST and CLI. No automatic legal updates or cloud inference. [Planned work](ROADMAP.md).
 
@@ -48,3 +48,11 @@ npm audit
 ```
 
 E2E uses an installed Chrome locally. The audit sends dependency metadata to npm. [Contributing](CONTRIBUTING.md) · [Architecture](ARCHITECTURE.md) · [Source policy](docs/SOURCES.md) · [Privacy](PRIVACY.md) · [Apache-2.0](LICENSE) · [Notices](THIRD_PARTY_NOTICES.md).
+
+## Public browser-only beta (PWA and Telegram Mini App)
+
+Run `npm ci --ignore-scripts`, `npm run build:public`, and `npm run test:public`. Serve only `dist-public-ocr/` over HTTPS; **do not expose the loopback Node server**. TXT (UTF-8), basic revision-free DOCX main text, text-layer PDF (up to 5 MB, 80 pages, 250,000 characters), and pasted text are analyzed locally with bundled PDF.js and a time-limited worker. The public browser build also performs local Russian/English OCR on up to 16 PDF pages without text. First model use needs internet. OCR is approximate; verify original. Encrypted PDFs, legacy DOC and standalone images are unsupported. In Telegram on iPhone, save attachments to Files and use Browse, or open in Safari. PDF export uses browser printing. The legal corpus remains historical, not an up-to-date legal opinion. Documents and questions stay in tab memory; the hosting provider still sees ordinary loading metadata. The PWA is installable on compatible browsers, and the same HTTPS URL can be configured as a Telegram Mini App with BotFather. No native-store release, Telegram bot credentials, or account creation are included.
+
+For browser smoke testing, build the public package, make a **temporary copy** of dist-public-ocr, then copy tests/public-browser-smoke.html and tests/public-browser-smoke.js into that temporary copy. Serve it from localhost (or HTTPS) with the same CSP. Open public-browser-smoke.html. It verifies synthetic DOCX, text PDF, blank PDF, malformed PDF, UTF-8 TXT, and over-limit text. Do not deploy the QA fixture files.
+
+[Local P0 report](TEST_REPORT.md) · [Reviewed edition staging](docs/REVIEWED_EDITIONS.ru.md) · [Pages build candidate](docs/PAGES_DEPLOYMENT.md). No current legal editions have been promoted to browser search.

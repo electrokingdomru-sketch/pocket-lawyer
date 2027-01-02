@@ -1,15 +1,15 @@
-# Roadmap
-
-## Before a stable release
-
-1. Add line-wrap fixtures and verified article effective periods. Obtain independent review of claims, refusal behavior and sample negotiations.
-2. Check clean Windows and Linux installs, Docker, browser printing and accessibility. Harden parser isolation and add tests for complex layouts.
-3. Collect voluntary, anonymized feedback. Publish precision and recall by rule only after independent adjudication. Tag a stable release after addressing high-impact defects.
-
-## Subsequent work
-
-- Local OCR with separate model license audit. Compare CPU, memory, latency and citation accuracy on the same Russian fixtures before selecting an LLM. No assumption about GPU acceleration on older hardware.
-- Additional playbooks for sale, rent and services, obligation tracking, business-day calendars and state fees with dated exceptions.
-- Multiple encrypted matters, revision-aware semantic search, reviewer workflows, MCP and additional jurisdictions. Any remote inference requires separate opt-in and privacy review.
-
-See [open issues](https://github.com/electrokingdomru-sketch/pocket-lawyer/issues).
+# Roadmap · 2027-01-02
+## P0 — safe MVP and evidence
+- Preserve local processing, no real document transmission, no paid/cloud API by default. Keep Russian/English navigation, light/dark theme, PWA plus Telegram wrapper. V4 OCR source preserved; P0 candidate tested locally; independent legal and cross-platform review pending. Improve exact clause/page/citation or explicit refusal, roles/negation, incomplete text and coverage; do not treat keywords as legal proof.
+- Reproducible GitHub Actions Pages candidate built with locked dependencies and allowlisted static assets; actual workflow run, settings change and release require owner approval. Keep existing working site until smoke testing confirms replacement.
+- Historical statutory snippets only. Offline reviewed-edition staging importer with date/source/checksum validation added. Approve authoritative sources and complete effective dates before moving any record into legal corpus or retrieval. Zero new verified current-law records.
+- Establish independent labelled benchmark, target 100 relevant + 100 negative/ambiguous scenarios, source/citation checks, precision/recall, platform and OCR stress. Internal 20 scenarios and targeted regression groups are not a population-level accuracy estimate; do not label them 100+100.
+## P1 — real device and reliability
+- iPhone Safari/Telegram, Windows/Linux/macOS clean installs, offline lifecycle, accessible mobile UI and export. OCR photographs (standalone images, rotation, resolution limits, partial-page images, multiple columns) not yet implemented. Improve OCR confidence and review of original page rendering. Stronger worker response CSP if supported, security tests and dependency audit.
+- Extend dated law corpus with vetted official sources and update workflow; require exact quote, article, date, and link or refusal. Expand playbooks for sale, rent, services, employment only after expert review.
+- Local AI/RAG evaluation (not shipped): candidates Ministral 3 3B Q4 (~2.15 GB reported) and Qwen3.5-4B Q4 (~3.3 GB reported); sizes and compatibility unmeasured, weights/licences/release versions/quantizations not yet confirmed. Test CPU/GPU/memory, Russian legal retrieval, hallucination and refusal before choosing; preserve deterministic rule engine and source-grounded check. No remote inference without explicit opt-in.
+## P2 — features and product
+- Additional generators (claims, agreements, protocol templates), legal calculators with dated assumptions, client workspace/account and encrypted multi-matter storage, permissions; integrate only after privacy/security review. Local-only by default.
+- Integrations (MCP, Telegram, accessible API) with explicit authorization and minimal data, no credential exposure.
+- Real competitor comparison of capabilities, costs and privacy using owner-provided references and independent source verification, not marketing claims. See separate docs/COMPETITIVE_ANALYSIS.md; verify current claims before relying on them.
+- Independent usability tests, feedback and explicit release approval; no exaggerated adoption, market superiority or legal outcome guarantees.
