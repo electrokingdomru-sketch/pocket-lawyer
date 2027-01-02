@@ -228,6 +228,7 @@ function supplierCancelOnly(text:string){
   return roles(supplierRole)&&!roles(buyerRole);
 }
 const exception=/за исключением|кроме|если иное|однако|при условии|в случае/u;
+const conditionalCancellation=/за исключением|кроме|если|однако|при условии|в случае|только при|при\s+(?:наличии|отсутствии|существенн)/u;
 function suppressed(key:string,text:string){
   if(key==="cancel"&&supplierCancelOnly(text))return true;
   if((key==="penalty"||key==="fine")&&buyerOnly(text))return true;
@@ -237,7 +238,8 @@ function suppressed(key:string,text:string){
   if(key==="cancel"&&/(?:не\s+вправе|не\s+имеет права|не\s+может|запрещено|не допускается)[^.;]{0,80}(?:отказ|расторг)|(?:отказ|расторжен)[^.;]{0,55}не допускается/u.test(text))return true;
   if(key==="return"&&/(?:не\s+подлежит|не\s+допускается|не\s+вправе|запрещен)[^.;]{0,80}возврат|возврат[^.;]{0,80}(?:не допускается|запрещен)/u.test(text))return true;
   if(key==="payment"&&/(?:не\s+зависит|независимо)[^.;]{0,100}(?:финансирован|поступлен|заказчик)|(?:финансирован|поступлен)[^.;]{0,80}не является условием/u.test(text))return true;
-  if(key==="cap"&&buyerOnly(text))return true;
+  if(key==="warranty"&&/(?:гарант[а-я]*\s+(?:срок[а-я]*\s+)?(?:не зависит от|не обусловлен[а-я]*)(?:[^.;]{0,60})(?:ввод|пуск|эксплуатац))|(?:а не|не с даты)\s+(?:ввод|пуск|эксплуатац)/u.test(text))return true;
+  if(key==="cap"&&(buyerOnly(text)||(/ответственност[а-я]*\s+(?:исключительно\s+)?(?:покупателя|заказчика)/u.test(text)&&!/(?:поставщика|продавца)/u.test(text))))return true;
   return false;
 }
 function matchesRule(key:string,re:RegExp,window:string,p:Profile) {
@@ -247,8 +249,17 @@ function matchesRule(key:string,re:RegExp,window:string,p:Profile) {
     const anchor=/(?:неустойк[а-я]*|пен[яиюе][а-я]*)/gu;
     for(const a of window.matchAll(anchor)){
       const tail=window.slice(a.index+a[0].length,a.index+a[0].length+100).split(/[,;]\s*(?:аванс|предоплат|оплат|скидк|ндс|гарант|цена)/u)[0];
-      const m=tail.match(/(\d+(?:[.,]\d+)?)\s*%/u);
-      if(m&&Number(m[1].replace(",","."))>p.rate)return true;
+      let previous=0;
+      for(const m of tail.matchAll(/(\d+(?:[.,]\d+)?)\s*%/gu)){
+        // An aggregate ceiling is not a periodic accrual rate. If the percentage
+        // explicitly has a daily unit, it is still a rate ceiling worth reviewing.
+        const prefix=tail.slice(previous,m.index).split(/[,;]/u).at(-1)??"";
+        const suffix=tail.slice(m.index+m[0].length,m.index+m[0].length+45).split(/[,;]/u)[0];
+        const capOnly=/(?:не более|огранич[а-я]*|максимальн[а-я]*|совокупн[а-я]*|общий предел|предел[а-я]*|предельн[а-я]*)\s*[^%;]{0,35}$/u.test(prefix) &&
+          !/(?:в день|за (?:каждый )?день|ежедневно|за сутки)/u.test(suffix);
+        previous=m.index+m[0].length;
+        if(!capOnly&&Number(m[1].replace(",","."))>p.rate)return true;
+      }
     }
     return false;
   }
@@ -346,9 +357,10 @@ export function analyze(pages: Page[], p: Profile = defaults) {
     for (const l of lines) {
       const matching=windows(l.quote).filter(w=>matchesRule(key,re,w,p));
       if (!matching.length) continue;
+      const unresolvedCancellation=key==="cancel"&&matching.some(w=>conditionalCancellation.test(w));
       const specificWhy=key==="delay"
         ? why+" Срок: "+matching.flatMap(w=>paymentDays(w)).filter(n=>n.days>p.days).map(n=>n.days+" ("+unitLabel[n.unit]+")").join(", ")+". Порог применён к числу в исходной единице; пересчёт не выполнен."
-        : matching.some(w=>exception.test(w))&&["cancel","return","payment","penalty","fine"].includes(key)
+        : (unresolvedCancellation||matching.some(w=>exception.test(w)))&&["cancel","return","payment","penalty","fine"].includes(key)
           ? why+" В формулировке есть условие или исключение; проверьте границы применимости вручную."
           : why;
       findings.push({
@@ -357,6 +369,7 @@ export function analyze(pages: Page[], p: Profile = defaults) {
         title,
         level,
         why:specificWhy,
+        manualOnly:unresolvedCancellation||undefined,
         article,
         draft: draft
           .replace("{rate}", String(p.rate).replace(".", ","))

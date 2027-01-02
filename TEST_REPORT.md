@@ -19,3 +19,28 @@ Reviewed edition registry: unsupported retroactive periods rejected; 5/5 tests c
 Actual Chromium synthetic raster PDF and mixed PDF recognized Russian/English with correct page numbers and a 90-day clause; protocol included OCR warning and cancellation worked. Tests do not establish native iPhone compatibility or OCR quality across real contracts.
 ## Not executed / blockers
 Actual GitHub Actions run and Pages source switch, native Safari/iPhone/Telegram P0, full original Playwright E2E suite, Windows/macOS P0, clean Docker build, new live dependency audit, large independent labelled 100+100 benchmark and legal expert review remain pending. No new law date validity claimed. This is a local release candidate, not deployment or legal accuracy certification.
+
+# P1 extended supply benchmark · separate unreleased branch
+Recovered from remote P0 branch 56d98ba (equivalent P0 source in PR #6) after cloud workspace reset. The original P0 checkout and V5 artifact were unchanged before reset (confirmed SHA256), P1 originally tested in a separate worktree based on 9cbee42. Both source patches were saved to durable Library before integration. No new AI model is downloaded or used.
+The 24 cases in packages/benchmark-suite/supply-scenarios.ts are authored synthetic expectations, not independent lawyer adjudication, prevalence data or 100+100 benchmark completion. Each declares required/forbidden findings or manual-only requirements, checklist evidence and optional exact page/clause; every reported evidence quote must match its original page UTF-16 offsets. Assertions do not guarantee other risks are absent.
+
+| Check | P0 baseline on same 24 fixtures | P1 result |
+|---|---:|---:|
+| Expected behavior met | 19 | 23 |
+| Unexpected failures | 3 | 0 |
+| Explicitly known unmet expectations (XFAIL) | 2 | 1 |
+| Unexpected known-issue passes (XPASS) | 0 | 0 |
+
+All baseline fixtures evaluated against original P0 analyzer read-only, before and after cloud reset. Three false positives actually observed and repaired:
+- warranty-independent: an explicit warranty independence from commissioning must not become a launch-dependent warranty risk.
+- aggregate-cap-not-rate: an overall 10% cap is not a daily 10% rate when actual accrual is 0.05% per day. Explicit daily cap or high 0.3% daily rate still remains a rate check; no legal interpretation inferred.
+- buyer-liability-only: an explicit unlimited buyer liability is not unlimited supplier liability. The reciprocal supplier example still reports risk.
+Known unmet expectation (not a functional pass): word-number-deadline (written-out Russian duration not parsed). The initial second XFAIL implicit-actor-conditional was fixed after independent audit: recognized conditional cancellation is manual-only, exact quote preserved and protocol rejects it. Exact XFAIL signatures: any extra failure, quote mismatch or caught exception fails regression; XPASS fails until expectation is reviewed.
+
+Original worktree before reset: npm test 43/43 including one group evaluating all 24 cases; bench 20/20 existing + 22 PASS, 2 XFAIL; public 6/6; TypeScript/build pass. Recovered code reproduced the same 24-case baseline and final outcomes, existing 20/20 benchmark and targeted test. P1 uses no browser or production interaction and no new legal sources, model or native iPhone test.
+
+## P1 reviewed-edition lexical staging integration
+Integrated independently audited restored commit ed03bf0 into this separate branch (local cherry-pick 76615d2). The search module/CLI only read local, reviewed, date-effective staging metadata and exact text; ambiguous/invalid identity history, unreviewed dates and stale matches fail closed. No semantic retrieval, AI inference, actual law records or browser integration. Existing npm test wildcard includes the new synthetic tests automatically. See docs/REVIEWED_SEARCH.ru.md. Recovered combined targeted tests: 20/20 (5 edition registry, 14 lexical and one scenario group). No representation of independent legal precision/recall.
+
+## Final recovered P1 verification (after conditional-cancellation safety fix)
+Clean npm ci --ignore-scripts installed 40 existing locked packages after cloud reset, no new model/version. Node 24.24.0: npm test 57/57 including 14 lexical tests and one 24-scenario group; original bench 20/20; expanded bench 23 PASS, 1 XFAIL, 0 FAIL, 0 XPASS; test:public 6/6; TypeScript/build and git diff --check pass. Conditional cancellation regression confirms manualOnly and rejection from protocol; exact page quote verified. Candidate bundle SHA256 app.js a68f8139087cfdbd0a5081f87ae438d3bda9ad86fd3e7ca948992dcf57848e90, sw.js cd1c19a929ea7cf4a80b86ecc07395b1666b4cc1af63f3b2487620d641fab5ac. No production deployment.
