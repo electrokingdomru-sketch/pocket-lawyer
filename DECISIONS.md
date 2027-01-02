@@ -7,3 +7,5 @@
 - Prefer reproducible pinned Pages builds and allowlisted static artifacts. Deployment disabled unless owner explicitly opts in; do not push, merge, alter Pages settings or publish unreviewed output.
 - Apache-2.0 project, third-party notices shipped separately. No imported competitor code, datasets or private documents. Local AI/RAG candidates await offline benchmark and license review, not chosen or downloaded for this phase.
 - Preserve independent review and real-device validation before stable tag. Do not turn synthetic assertions into legal accuracy or adoption claims.
+
+P1: use an offline exact-token/identifier lexical staging lookup, fail closed for bad or ambiguous registries and avoid stale historical fallback. No semantic retrieval, legal answer synthesis, corpus promotion, network calls or inference model in this candidate. Regression XFAIL records must match their exact expected error signatures; unexpected failures or XPASS fail checks.

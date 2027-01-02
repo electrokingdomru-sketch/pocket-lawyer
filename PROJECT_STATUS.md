@@ -6,3 +6,6 @@
 - Reviewed edition staging/import is implemented and tested; official source research documented; zero additional verified current legal editions added. Public legal search remains eight historical excerpts, applicability not established. No AI inference, RAG, accounts or network document processing.
 - See TEST_REPORT.md, ROADMAP.md, DECISIONS.md, BLOCKERS.md and docs/PAGES_DEPLOYMENT.md.
 Original project reports macOS Apple Silicon local tests (23 unit, 20 benchmark, six Playwright, dependency audit at that time); that historical verification is not a new P0 test.
+
+## P1 separate experimental branch
+P1 from remote P0 56d98ba adds 24 authored supply-context regression hypotheses (23 meet expected behavior, 1 specific XFAIL, 0 unexpected failures; not a legal accuracy benchmark) and three targeted false-positive corrections plus manual-only conditional cancellation. It also integrates an offline, read-only lexical search over the reviewed-edition staging registry, exact identifiers/date bounds and exact-token matching, fail-closed for invalid/ambiguous histories. No embedding model, semantic search, AI inference, current legal corpus or browser integration is claimed. Zero additional verified current legal records; browser search is unchanged. P1 is independent of P0/V5 live status.

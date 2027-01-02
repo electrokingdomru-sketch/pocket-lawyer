@@ -78,3 +78,15 @@ console.log(
     " internal assertions passed. No estimate of legal accuracy.",
 );
 if (total !== scenarios.length) process.exitCode = 1;
+
+import {supplyScenarios,evaluateScenario} from "./supply-scenarios.ts";
+const expanded=supplyScenarios.map(evaluateScenario);
+console.log("\n# Expanded supply checks · authored synthetic expectations only\n");
+for(const r of expanded){
+  console.log("- "+r.status+" "+r.id+" · "+r.description);
+  if(r.errors.length)console.log("  observed: "+r.errors.join("; "));
+  if(r.knownIssue)console.log("  known limitation: "+r.knownIssue);
+}
+const totals=Object.fromEntries(["PASS","FAIL","XFAIL","XPASS"].map(k=>[k,expanded.filter(r=>r.status===k).length]));
+console.log("\n"+JSON.stringify(totals)+"; "+expanded.length+" scenarios. XFAIL is not a passing functional expectation; XPASS requires revisiting the limitation. No legal accuracy estimate.");
+if(totals.FAIL||totals.XPASS)process.exitCode=1;

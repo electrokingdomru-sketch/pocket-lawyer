@@ -6,3 +6,9 @@
 - No local LLM/RAG yet, models not measured. No authenticated cabinet, encryption-at-rest, persistent matters or certified masking. No paid infrastructure.
 - GitHub Pages Actions not executed/activated; old gh-pages remains. Stable release and publication need explicit approval. Current site remains V4.
 - No evidence of independent legal accuracy or adoption; internal tests are synthetic regression checks.
+
+## P1 targeted benchmark and lexical limitations
+- Russian word-number deadlines (e.g. «шестьдесят календарных дней») are not detected by digit-based matcher; explicit regression XFAIL.
+- Conditional cancellation (e.g. only upon material delay) is manual-only when the recognized condition markers are present; broader semantics remain incomplete. Review full clause context.
+- Aggregate-cap, warranty-independence and buyer-liability heuristics fixed for demonstrated synthetic cases, not exhaustive; met expectations do not imply absence of other issues.
+- Lexical search uses exact normalized tokens and reviewed date-effective staging metadata; zero verified new current-law records. No morphological/semantic retrieval, ranking by legal applicability, or browser integration. No inference model.
