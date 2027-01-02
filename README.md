@@ -58,3 +58,7 @@ For browser smoke testing, build the public package, make a **temporary copy** o
 [Local P0 report](TEST_REPORT.md) · [Reviewed edition staging](docs/REVIEWED_EDITIONS.ru.md) · [Pages build candidate](docs/PAGES_DEPLOYMENT.md). No current legal editions have been promoted to browser search.
 
 Experimental opt-in CLI local-model ordering (not the browser application): see [local-model guide](docs/LOCAL_MODEL.md). No model downloaded and no hosted inference.
+
+The separate P2 constructor candidate includes guided claims/complaints/applications/requests and overdue payment demands. It validates required entries, date ordering and positive RUB amounts, separates user-reported facts and unverified legal basis, and requires preview confirmation before DOCX/PDF/copy. It does not derive laws, evidence validity, deadlines or entitlement; output is an unsigned draft in Russian.
+
+New P2 deterministic calculator API/CLI (not yet a browser UI feature): [explicit scenarios](docs/CALCULATORS.md). Exact RUB decimal arithmetic and user-specified calendars/bounds/rates; no implied legal date/rate or official holiday data.

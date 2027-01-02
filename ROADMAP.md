@@ -22,3 +22,7 @@ The separate P1 lexical search candidate is implemented for manually reviewed da
 Photo OCR candidate: local PNG/JPEG grouping and explicit capture implemented on isolated P1 branch. Native iOS camera/EXIF behavior, HEIC and human accuracy benchmark remain unverified; no deployment.
 
 Opt-in local-model adapter prototype (CLI only) is implemented and tested with mock local daemons. Before end-user enablement, evaluate on real installed model with synthetic benchmark, device timing/RAM and privacy/log configuration. Local OCR browser QA and native iPhone remain release gates. No public AI route or model weights bundled.
+
+P2 draft constructor candidate implemented: four-step local wizard, explicit evidence status, recipient/channel, chronological dates, payment demand reference and amount, unsigned draft and preview/export confirmation. Templates are not jurisdiction-specific procedural advice and do not establish claim eligibility; validated legal-source integration, procedural submission rules, native-device verification and counsel review remain future work.
+
+P2 explicit scenario calculator core/CLI added; browser calculator UI remains the earlier penalty calculator. Future release may expose new calculators via a separate guided UI with verified user-selected calendar/rate bases. Do not infer statutory rules, official holidays, limitation periods or updated law from arithmetic alone.

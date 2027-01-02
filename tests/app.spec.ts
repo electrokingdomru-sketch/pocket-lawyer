@@ -117,18 +117,27 @@ test("playbook, research and refusal", async ({ page }) => {
 });
 test("consumer draft, penalty and redaction", async ({ page }) => {
   await page.locator("nav button").nth(3).click();
-  for (const [k, v] of Object.entries({
-    to: "Магазин",
-    from: "Заявитель",
-    price: "750",
-    subject: "Чайник",
-    facts: "Не греет",
-    request: "Заменить",
-    date: "2026-11-02",
-  }))
-    await page.locator("[name=" + k + "]").fill(v);
-  await page.getByText("Составить документ").click();
-  await expect(page.locator(".large")).toHaveValue(/Заменить/);
+  await page.getByText("Далее", {exact:true}).click();
+  await expect(page.getByText("Исправьте отмеченные поля.")).toBeVisible();
+  for (const [k,v] of Object.entries({to:"Магазин",toContact:"Тестовый адрес",from:"Заявитель",fromContact:"test@example.invalid"}))
+    await page.locator("[name="+k+"]").fill(v);
+  await page.getByText("Далее", {exact:true}).click();
+  for (const [k,v] of Object.entries({subject:"Чайник",facts:"Не греет",date:"2024-11-02"}))
+    await page.locator("[name="+k+"]").fill(v);
+  await page.getByLabel("Подтверждение сведений").selectOption("statement");
+  await page.getByText("Далее", {exact:true}).click();
+  await page.locator("[name=price]").fill("750");
+  await page.locator("[name=request]").fill("Заменить");
+  await page.getByText("Предпросмотр", {exact:true}).click();
+  await expect(page.locator(".guided-preview")).toHaveValue(/Заменить/);
+  await expect(page.getByText("DOCX", {exact:true})).toHaveCount(0);
+  await page.getByRole("checkbox").check();
+  await expect(page.getByText("DOCX", {exact:true})).toBeVisible();
+  await page.getByText("Назад", {exact:true}).click();
+  await page.locator("[name=request]").fill("Проверить");
+  await page.getByText("Предпросмотр", {exact:true}).click();
+  await expect(page.locator(".guided-preview")).toHaveValue(/Проверить/);
+  await expect(page.getByText("DOCX", {exact:true})).toHaveCount(0);
   await page.locator("nav button").nth(6).click();
   for (const [k, v] of Object.entries({
     amount: "10000",
