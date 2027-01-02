@@ -58,6 +58,7 @@ import { penalty } from "../packages/legal-calculators/index.ts";
 import type { Citation } from "../packages/citation-validator/index.ts";
 import { diffLines } from "diff";
 import "./app.css";
+import {ExplicitCalculator} from "./explicit-calculator.tsx";
 import {GuidedBuilder} from "./guided-builder.tsx";
 import {publicMode,localRequest} from "./public-client.ts";
 import {ImportError, detectFormat, type ImportErrorCode, type ImportProgress} from "./public-errors.ts";
@@ -1280,7 +1281,7 @@ function App() {
             </section>
           )}
           {tab === 5 && d && <Privacy value={textOf(d)} />}
-          {tab === 6 && <CalculatorTool />}
+          {tab === 6 && <><ExplicitCalculator t={t}/><CalculatorTool /></>}
           <footer>
             {t(
               "Справочный инструмент. Не заменяет консультацию юриста.",

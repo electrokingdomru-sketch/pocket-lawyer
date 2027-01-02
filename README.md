@@ -62,3 +62,7 @@ Experimental opt-in CLI local-model ordering (not the browser application): see 
 The separate P2 constructor candidate includes guided claims/complaints/applications/requests and overdue payment demands. It validates required entries, date ordering and positive RUB amounts, separates user-reported facts and unverified legal basis, and requires preview confirmation before DOCX/PDF/copy. It does not derive laws, evidence validity, deadlines or entitlement; output is an unsigned draft in Russian.
 
 New P2 deterministic calculator API/CLI (not yet a browser UI feature): [explicit scenarios](docs/CALCULATORS.md). Exact RUB decimal arithmetic and user-specified calendars/bounds/rates; no implied legal date/rate or official holiday data.
+
+Separate P2 candidate adds a RU/EN exact scenario GUI above the existing contractual penalty tool, using the same reviewed core as CLI. Explicit boundaries, working weekdays/exceptions, rate basis, absolute RUB cap and payment lists; no official calendar or rates. Results include assumptions and clear on edits. Local only; native browser/mobile runtime still awaits verification.
+
+An independent experimental in-memory case register core and caller-controlled authenticated encrypted backup are included, but not connected to the public/loopback GUI: [case cabinet limitations and API](docs/CASE_CABINET.md). No automatic persistence, document bodies, account or reminders. Synthetic Node WebCrypto tests only; no certified-vault claim.

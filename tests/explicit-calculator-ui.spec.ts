@@ -1,0 +1,24 @@
+import {test,expect} from "@playwright/test";
+test("mobile explicit calculator: required choices, working dates, edit invalidates, cap zero, EN and no overflow",async({page})=>{
+ await page.setViewportSize({width:390,height:844});await page.goto("/");
+ await page.getByLabel("Menu",{exact:true}).click();await page.locator("nav button").nth(6).click();
+ const calc=page.locator(".scenario-calculator");
+ await calc.getByText("Рассчитать сценарий",{exact:true}).click();
+ await expect(calc.getByText(/Расчёт не выполнен/)).toBeVisible();
+ await calc.locator("#scenario-start").fill("2024-02-28");await calc.locator("#scenario-end").fill("2024-03-03");
+ await calc.locator("#scenario-unit").selectOption("working");await calc.locator("#scenario-bounds").selectOption("inclusive");
+ for(const day of ["Пн","Вт","Ср","Чт","Пт"])await calc.getByLabel(day,{exact:true}).check();
+ await calc.locator("#scenario-closed").fill("2024-03-01");await calc.locator("#scenario-opened").fill("2024-03-02");
+ await calc.getByText("Рассчитать сценарий",{exact:true}).click();
+ await expect(calc.locator(".scenario-total")).toHaveText("3 дн.");
+ await calc.locator("#scenario-end").fill("2024-03-04");await expect(calc.locator(".scenario-result")).toHaveCount(0);
+ await calc.locator("#scenario-kind").selectOption("charge");
+ await calc.locator("#scenario-principal").fill("1000");await calc.locator("#scenario-rate").fill("0.5");await calc.locator("#scenario-basis").selectOption("daily");await calc.locator("#scenario-days").fill("3");await calc.locator("#scenario-cap").fill("0");
+ await calc.getByText("Рассчитать сценарий",{exact:true}).click();
+ await expect(calc.locator(".scenario-total")).toHaveText("0,00 ₽");
+ await expect(calc.locator(".scenario-result")).toContainText("15,00 ₽");
+ await page.getByText("EN",{exact:true}).click();
+ await expect(calc.getByText("Calculation result")).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+ await expect(page.getByText("Contractual penalty",{exact:true})).toBeVisible();
+});
